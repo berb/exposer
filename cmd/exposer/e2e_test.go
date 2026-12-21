@@ -771,3 +771,16 @@ func TestAlbumIntroIsMarkdownWhereverItIsShown(t *testing.T) {
 		t.Errorf("the album's og:description is %q, want the intro's words without markup", m)
 	}
 }
+
+func TestPhotosIndexSharesItsCanonicalAddress(t *testing.T) {
+	// §11 Q6: /photos/ declares the site root canonical, with an empty value.
+	// og:url tested that value for truthiness and fell back to /photos/, so a
+	// link preview named a different page from the one search engines keep.
+	site := buildSite(t, goodLibrary)
+	body := readFile(t, filepath.Join(site, "photos/index.html"))
+	canonical := regexp.MustCompile(`<link rel="canonical" href="([^"]*)"`).FindStringSubmatch(body)
+	ogURL := regexp.MustCompile(`<meta property="og:url" content="([^"]*)"`).FindStringSubmatch(body)
+	if canonical == nil || ogURL == nil || canonical[1] != ogURL[1] {
+		t.Errorf("photos/index.html: canonical %q, og:url %q; want the same address", canonical, ogURL)
+	}
+}

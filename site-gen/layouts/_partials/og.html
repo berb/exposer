@@ -16,7 +16,9 @@
 <meta property="og:title" content="{{ if .Title }}{{ .Title }}{{ else }}{{ site.Title }}{{ end }}">
 <meta property="og:type" content="{{ if .Params.id }}article{{ else }}website{{ end }}">
 {{ $ogURL := .Permalink }}
-{{ with .Params.canonical }}{{ $ogURL = absURL . }}{{ end }}
+{{/* As in baseof.html: an empty canonical is the site root, so test for the
+     parameter rather than its truthiness. */}}
+{{ if isset .Params "canonical" }}{{ $ogURL = absURL .Params.canonical }}{{ end }}
 <meta property="og:url" content="{{ $ogURL }}">
 {{ with $description }}
   {{/* Intros are multi-line YAML; a raw newline inside an attribute is not
