@@ -876,3 +876,17 @@ func TestADuplicateCopyStillNamesItsPhotograph(t *testing.T) {
 		t.Errorf("albums = %+v, want the photograph as cover", albums)
 	}
 }
+
+func TestATagUnderGearIsNeverCurated(t *testing.T) {
+	// R-8 asks whether a photograph was curated into a listing. A sidecar's
+	// own Gear|Tripod is gear to every later stage, so it is gear here too;
+	// a category merely starting with the word is not.
+	display := [][]string{{"Gear", "Tripod"}, {"Gear", "Lens", "Some 40mm"}}
+	if got := curatedCount(display); got != 0 {
+		t.Errorf("curatedCount = %d for gear alone, want 0", got)
+	}
+	display = append(display, []string{"Gear Review", "Tripod"})
+	if got := curatedCount(display); got != 1 {
+		t.Errorf("curatedCount = %d, want Gear Review counted", got)
+	}
+}

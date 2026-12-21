@@ -470,6 +470,21 @@ func classifyTags(hierarchical []string) (albums []string, locations [][]string,
 
 // buildDimensions: RAW files carry no File:ImageWidth; Composite:ImageSize is
 // present for both.
+// curatedCount is how many display tags a photographer chose, for R-8. Every
+// tag under Gear is left out, whoever wrote it: a sidecar's own Gear|Tripod is
+// shown and listed as gear by every later stage, and gear tags are no listing
+// §12 criterion 4 accepts, so counting it here passed a photograph the build
+// then failed at assembly.
+func curatedCount(display [][]string) int {
+	count := 0
+	for _, path := range display {
+		if path[0] != gearNamespace {
+			count++
+		}
+	}
+	return count
+}
+
 // gearKind is the level between Gear and the equipment itself: a camera body
 // and a lens are different kinds of thing, and saying so lets a listing put the
 // bodies before the glass without guessing from the name.
@@ -542,7 +557,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 		rating = int(*r)
 	}
 	albums, locations, display := classifyTags(asStrings(lookup(sidecar, "XMP:HierarchicalSubject")))
-	curated := len(display)
+	curated := curatedCount(display)
 	// R-15: the camera and lens are already in the metadata contract (R-4);
 	// tagging them costs nothing and turns "everything shot with this lens"
 	// into a page.

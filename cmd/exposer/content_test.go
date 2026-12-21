@@ -68,6 +68,7 @@ func TestGearOrderDropsWhatIsNotGear(t *testing.T) {
 }
 
 func TestListingKindAnswersHalfTheReachabilityQuestion(t *testing.T) {
+	gear := map[string]bool{"gear-camera-testcam-a1": true, "my-lens": true}
 	cases := []struct{ path, want string }{
 		{"photos/timeline", "timeline"},
 		{"photos/2024", "timeline"},
@@ -82,13 +83,17 @@ func TestListingKindAnswersHalfTheReachabilityQuestion(t *testing.T) {
 		// These hold every photograph, so letting them answer is vacuous.
 		{"photos/all", ""},
 		{"photos/tags/gear-camera-testcam-a1", ""},
+		// A gear tag is known by what it is, not by its address: tag_slugs
+		// may give a lens any slug, and a curated tag may start "gear-".
+		{"photos/tags/my-lens", ""},
+		{"photos/tags/gear-review-tripod", "other"},
 		{"photos/gear", ""},
 		{"photos/p/abc123", ""},
 		{"photos", ""},
 		{"", ""},
 	}
 	for _, c := range cases {
-		if got := listingKind(c.path); got != c.want {
+		if got := listingKind(c.path, gear); got != c.want {
 			t.Errorf("listingKind(%q) = %q, want %q", c.path, got, c.want)
 		}
 	}

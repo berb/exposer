@@ -26,6 +26,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - When the library holds the same original twice, `_data/featured_photos.yaml` and an album's `cover:` may name either copy. Naming the copy that was not kept used to fail the build with "is not a photo in the library".
 - Publishing a library's first RAW photograph, or upgrading darktable, now re-renders only the RAW photographs instead of every JPEG as well. A library that already publishes RAW photographs re-renders its JPEGs once with this release.
 - The square thumbnails of a wide RAW panorama are no longer upscaled: darktable now develops it large enough that its short side covers the largest square.
+- A tag counts as camera or lens gear only when its first level is `Gear`, at every stage of the build. A tag of your own starting with the word, such as `Gear Review|Tripod`, now counts as a curated tag, so its photographs no longer fail the build at the end as "only on the timeline". A camera or lens given its own address under `tag_slugs:` no longer counts as a curated listing. A `Gear|…` tag written in a sidecar is gear, not a curated tag: a published photograph with no other tag, album or place now fails at the start of the build, where that check belongs, rather than at the end.
 
 ## [0.3.3] - 2026-11-12
 
