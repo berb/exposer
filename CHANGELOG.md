@@ -10,6 +10,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A portrait photograph smaller than 800 pixels on its long edge is laid out in its own shape. Its square thumbnail could be wider than its largest image, and the page then reserved a square for it.
 - An album's intro is Markdown on the album's own page too, as it already was on the album index; the page used to print the asterisks and brackets. Link previews carry its words without the markup.
 - A link preview of `/photos/` names the page that address is published as, the front page, rather than `/photos/`.
+- The album and tag indexes say "1 album" and "1 tag" rather than "1 albums" and "1 tags".
 
 ## [0.3.3] - 2026-11-12
 

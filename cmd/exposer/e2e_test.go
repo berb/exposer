@@ -784,3 +784,13 @@ func TestPhotosIndexSharesItsCanonicalAddress(t *testing.T) {
 		t.Errorf("photos/index.html: canonical %q, og:url %q; want the same address", canonical, ogURL)
 	}
 }
+
+func TestListingCountsAreSingularForOne(t *testing.T) {
+	// The fixture lists one album (the other is unlisted): "1 album", the way
+	// count.html says "1 photograph".
+	site := buildSite(t, goodLibrary)
+	body := readFile(t, filepath.Join(site, "photos/albums/index.html"))
+	if !strings.Contains(body, `<p class="meta">1 album</p>`) {
+		t.Errorf("the album index does not say \"1 album\"")
+	}
+}

@@ -8,7 +8,7 @@
   <div><p class="label">Albums</p></div>
   <div>
     <h1>{{ .Title }}</h1>
-    <p class="meta">{{ len .Params.albums }} albums</p>
+    <p class="meta">{{ $n := len .Params.albums }}{{ $n }} album{{ if ne $n 1 }}s{{ end }}</p>
   </div>
 </div>
 
