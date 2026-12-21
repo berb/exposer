@@ -794,3 +794,17 @@ func TestListingCountsAreSingularForOne(t *testing.T) {
 		t.Errorf("the album index does not say \"1 album\"")
 	}
 }
+
+func TestAPlaceOnTheEquatorShowsItsCoordinates(t *testing.T) {
+	// Latitude 0 is falsy in a template; the place still has coordinates.
+	library := copyLibrary(t)
+	place := filepath.Join(library, "_data/locations/norway-bergen.yaml")
+	if err := os.WriteFile(place, []byte("tag: \"Location|Norway|Bergen\"\ntitle: Bergen\nlat: 0\nlon: 5.3221\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	site := buildSite(t, library)
+	body := readFile(t, filepath.Join(site, "photos/locations/norway-bergen/index.html"))
+	if !strings.Contains(body, `<p class="meta tech">0, 5.3221</p>`) {
+		t.Errorf("a place at latitude 0 shows no coordinates")
+	}
+}

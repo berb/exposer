@@ -11,6 +11,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - An album's intro is Markdown on the album's own page too, as it already was on the album index; the page used to print the asterisks and brackets. Link previews carry its words without the markup.
 - A link preview of `/photos/` names the page that address is published as, the front page, rather than `/photos/`.
 - The album and tag indexes say "1 album" and "1 tag" rather than "1 albums" and "1 tags".
+- A place on the equator, at latitude 0, shows its coordinates on its page; they were left out as if it had none.
 
 ## [0.3.3] - 2026-11-12
 
