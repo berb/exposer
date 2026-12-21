@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,6 +129,23 @@ func TestShortVersion(t *testing.T) {
 	} {
 		if got := shortVersion(banner); got != want {
 			t.Errorf("shortVersion(%q) = %q, want %q", banner, got, want)
+		}
+	}
+}
+
+func TestServeLogsRequestsUnlessQuiet(t *testing.T) {
+	// A preview prints a line per request, which is how it shows a page
+	// asking for something the artifact lacks; -q means errors only.
+	handler := logged(http.NotFoundHandler())
+	for _, tc := range []struct {
+		at   level
+		want bool
+	}{{normal, true}, {quiet, false}} {
+		_, errs := captured(t, tc.at, func() {
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/missing.css", nil))
+		})
+		if got := strings.Contains(errs, "404 /missing.css"); got != tc.want {
+			t.Errorf("at level %d the request line was printed: %v, want %v (%q)", tc.at, got, tc.want, errs)
 		}
 	}
 }

@@ -3,8 +3,6 @@ package main
 import (
 	"errors"
 	"flag"
-	"fmt"
-	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -75,7 +73,7 @@ func runServe(args []string) {
 		Handler:           logged(handler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	fmt.Printf("serving %s at http://%s/ — ctrl-c to stop\n", *site, listener.Addr())
+	report("serving %s at http://%s/ — ctrl-c to stop", *site, listener.Addr())
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fail("cannot serve on %s: %v", *addr, err)
 	}
@@ -123,12 +121,12 @@ func serveNotFound(w http.ResponseWriter, r *http.Request, page string) {
 }
 
 // logged prints one line per request, which is how a preview shows that a page
-// is asking for something the artifact does not contain.
+// is asking for something the artifact does not contain. -q silences it.
 func logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		log.Printf("%3d %s", rec.status, r.URL.Path)
+		notice("%s %3d %s", time.Now().Format("15:04:05"), rec.status, r.URL.Path)
 	})
 }
 

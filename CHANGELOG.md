@@ -15,6 +15,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A screen reader can open a photograph full screen. It activates the photograph by clicking the element announced as the button, and that click never reached the code that opens full screen. Beside a tall portrait, the empty part of the column is no longer part of the photograph's focus outline.
 - A Hugo of the right version is accepted however it was built. One built by a package manager or from source prints its version without a commit, and was refused as a different version — on macOS, where the Hugo on `PATH` is the only one exposer can use, that left no way to build.
 - `exposer derive --jobs 0` says that it needs at least one job, instead of stopping with Go's "all goroutines are asleep"; `--jobs -1` no longer crashes.
+- `exposer init` takes `-v` and `-q` like every other command, before or after the library, and `exposer serve -q` no longer prints a line per request.
 
 ## [0.3.3] - 2026-11-12
 
