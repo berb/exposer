@@ -70,7 +70,7 @@ Not violations: a missing title or caption (D-9 decides the `alt` text), and a p
 **R-14 (MUST)** A photograph may belong to any number of albums. It then:
 
 - appears in each album's grid, with a scoped page (F-11a) beneath each;
-- names every album on its own page (F-11);
+- names every listed album on its own page (F-11) — an unlisted one (F-18) is never named there;
 - carries a different plate number in each (D-6), since the number is a position, not an identity;
 - stays visible through a listed album when it is also in an unlisted one (F-18): unlisting withdraws an album, never a photograph.
 
@@ -122,7 +122,7 @@ A **sample grid** is up to eleven squares plus a twelfth cell that links to the 
 
 **F-10 (MUST)** Timeline at `/photos/<year>/` and `/photos/<year>/<month>/`, and whole at `/photos/timeline/` in the site menu: every published photo, newest first, under a heading per year that links to that year's listing. Its photos link into the year listings, so it adds no scoped pages of its own.
 
-**F-11 (MUST)** One album-independent page per published photo at `/photos/p/<id>/`: the large derivative, title, caption, linked tags — each chip without its top level, so `Places|Harbour|Dock` reads `Harbour » Dock`, and a gear tag showing only the equipment (R-15) — capture date linked into the timeline, technical data, and every album the photo belongs to (R-14).
+**F-11 (MUST)** One album-independent page per published photo at `/photos/p/<id>/`: the large derivative, title, caption, linked tags — each chip without its top level, so `Places|Harbour|Dock` reads `Harbour » Dock`, and a gear tag showing only the equipment (R-15) — capture date linked into the timeline, technical data, and every listed album the photo belongs to (R-14).
 
 **F-11a (MUST)** The same photo seen inside a listing is its own page beneath that listing — `/photos/albums/<album>/<id>/`, and likewise under a tag, a location, a year and a month — with the listing's context and previous/next within it. A scoped page declares `/photos/p/<id>/` canonical and stays out of the sitemap. *Because* a page with its own address survives being copied and works without JavaScript, which is what an overlay could not do (F-12).
 
@@ -150,7 +150,7 @@ A **sample grid** is up to eleven squares plus a twelfth cell that links to the 
 
 **F-17 (SHOULD)** Location granularity is a curation decision: how deep a place is tagged (R-10), and whether it is given coordinates at all (R-11).
 
-**F-18 (SHOULD)** An album can be unlisted (`unlisted: true` in its R-3 file): reachable by URL, left out of indexes, feeds and the sitemap. Unlisting withdraws the album, never its photos (R-14), which still appear on their tag, location and timeline pages; a photo that must not be found has to fail the gate (R-5).
+**F-18 (SHOULD)** An album can be unlisted (`unlisted: true` in its R-3 file): reachable by URL, left out of indexes, feeds and the sitemap, named on no photograph's page (R-14), and marked `noindex` for search engines, as are the photo pages scoped to it. Unlisting withdraws the album, never its photos (R-14), which still appear on their tag, location and timeline pages; a photo that must not be found has to fail the gate (R-5).
 
 **F-19 (SHOULD)** RSS/Atom feed of new albums; `sitemap.xml` for the whole photo section.
 

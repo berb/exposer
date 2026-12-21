@@ -10,6 +10,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - The derivative settings in `_data/exposer.yaml` are checked when the configuration is read. `formats` must include `jpeg`: a site without JPEGs used to fail deep inside Hugo. An unknown format, a size listed twice, a size below 1 or an empty `square_widths` also fails, naming the setting; an empty `square_widths` used to render each photograph's whole short side as its tile.
 - Front matter of a page under `_data/pages/` may hold only `title`, `menu` and `weight`. Any other key, such as a misspelt `menue: true`, fails the build naming it, instead of quietly leaving the page out of the menu. Descriptions under `_data/gear/` and `_data/tags/` still accept any key.
 - A place's file under `_data/locations/` must be named for the place's address, as an album's file already is: `Location|Norway|Bergen` is described in `norway-bergen.yaml`, or in the file named for the `slug:` it declares. A misnamed file used to work and now fails the build, naming the file it should be — rename it to build again.
+- An unlisted album is no longer named on its photographs' own pages, and its page and the photo pages inside it tell search engines not to index them. It was already left out of indexes, feeds and the sitemap, but each of its photographs linked to it.
 
 ### Fixed
 
