@@ -331,3 +331,46 @@ func TestIndexReadsAgainAFailureAnOlderCacheRemembered(t *testing.T) {
 		t.Error("the file still reads as the failure the cache held")
 	}
 }
+
+func TestExifToolReadsALibraryNamedLikeACommentOrAnOption(t *testing.T) {
+	// exiftool's argument file reads "#..." as a comment and "-..." as an
+	// option, and filepath.Join turns ./#archive into #archive. Such a
+	// library read nothing at all.
+	requireTools(t, "exiftool")
+	photo, err := os.ReadFile(filepath.Join(goodLibrary, "2024/03/harbour-dawn.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	for _, library := range []string{"./#archive", "./-archive", "plain"} {
+		if err := os.MkdirAll(library, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(library, "a.jpg"), photo, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		read := runExifTool(library, []string{"a.jpg"})
+		tags := read[filepath.Join(library, "a.jpg")]
+		if toString(tags["EXIF:Model"]) == "" {
+			t.Errorf("library %s: no camera model read; got keys %v", library, keysOf(read))
+		}
+	}
+}
+
+func TestExifToolMissingSaysWhy(t *testing.T) {
+	// With exiftool not on PATH, stderr is empty, and the message used to
+	// end at "exiftool failed: ".
+	t.Setenv("PATH", t.TempDir())
+	_, err := exifToolBatch(t.TempDir(), []string{"a.jpg"})
+	if err == nil || strings.TrimSpace(strings.TrimPrefix(err.Error(), "exiftool failed:")) == "" {
+		t.Errorf("a missing exiftool gave %v, want the reason", err)
+	}
+}
+
+func keysOf(m map[string]map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
+}

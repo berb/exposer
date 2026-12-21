@@ -16,6 +16,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A Hugo of the right version is accepted however it was built. One built by a package manager or from source prints its version without a commit, and was refused as a different version — on macOS, where the Hugo on `PATH` is the only one exposer can use, that left no way to build.
 - `exposer derive --jobs 0` says that it needs at least one job, instead of stopping with Go's "all goroutines are asleep"; `--jobs -1` no longer crashes.
 - `exposer init` takes `-v` and `-q` like every other command, before or after the library, and `exposer serve -q` no longer prints a line per request.
+- A library whose path starts with `#` or `-`, such as `./#archive`, builds; exiftool read nothing from it and the build failed with "cannot parse exiftool output". When exiftool is missing, the error now says so instead of ending at "exiftool failed:".
 
 ## [0.3.3] - 2026-11-12
 
