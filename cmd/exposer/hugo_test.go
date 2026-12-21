@@ -123,3 +123,26 @@ func TestHugoOfAnotherVersionIsRefused(t *testing.T) {
 		t.Errorf("an old hugo gave %q, want both versions named", message)
 	}
 }
+
+func TestPinnedHugoIsRecognisedWithOrWithoutItsCommit(t *testing.T) {
+	// A Hugo built by a package manager or from a source tarball has no
+	// commit to print. On a platform with nothing to download, the Hugo on
+	// PATH is the only one there is, and refusing the right version for the
+	// way it was built leaves no way to build at all.
+	v := "hugo v" + hugoVersion
+	for out, want := range map[string]bool{
+		v + "-deadbeef+extended linux/amd64 BuildDate=x\n":  true, // a release
+		v + "+extended+withdeploy darwin/arm64 BuildDate=x": true, // no commit
+		v + " linux/amd64 BuildDate=x":                      true, // nor an edition
+		v + "\n":                                            true,
+		v:                                                   true,
+		"hugo v0.99.0-deadbeef linux/amd64":                 false,
+		v + "1-deadbeef linux/amd64":                        false, // v0.166.01
+		v + ".1 linux/amd64":                                false,
+		"Hugo Static Site Generator v" + hugoVersion:        false,
+	} {
+		if got := isPinnedHugo(out); got != want {
+			t.Errorf("isPinnedHugo(%q) = %v, want %v", out, got, want)
+		}
+	}
+}
