@@ -305,6 +305,23 @@ func toString(v any) string {
 	}
 }
 
+// altText is D-9's alt text: the caption, else the title, else the photo id.
+// Each is skipped when it says nothing -- a caption of spaces, or one that is
+// all markup, like "<br>" -- since alt text must never be empty.
+func altText(caption, title *string, id string) string {
+	if caption != nil {
+		if text := markdownText(*caption); text != "" {
+			return text
+		}
+	}
+	if title != nil {
+		if text := strings.TrimSpace(*title); text != "" {
+			return text
+		}
+	}
+	return id
+}
+
 // pick returns the first non-empty value, mirroring the Python first().
 func pick(sources ...any) *string {
 	for _, v := range sources {
@@ -558,12 +575,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 	// D-9 wants non-empty alt text; the id is the last resort when the library
 	// offers nothing to say about the photo. A caption is Markdown (R-4), and
 	// alt text is read aloud, so it carries the words without the syntax.
-	alt := sum[:16]
-	if caption != nil {
-		alt = markdownText(*caption)
-	} else if title != nil {
-		alt = *title
-	}
+	alt := altText(caption, title, sum[:16])
 
 	var creator *string
 	if list := asStrings(lookup(sidecar, "XMP:Creator")); len(list) > 0 {

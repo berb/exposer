@@ -19,6 +19,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A library whose path starts with `#` or `-`, such as `./#archive`, builds; exiftool read nothing from it and the build failed with "cannot parse exiftool output". When exiftool is missing, the error now says so instead of ending at "exiftool failed:".
 - A file under `_data/gear/` that names no camera or lens now fails the build even when no published photograph records a camera or lens, as it already did when one did.
 - A page or description under `_data/` saved with Windows line endings keeps its front matter, instead of showing it on the page as text between rules. Empty front matter (`---` directly followed by `---`) no longer swallows the page down to its first horizontal rule, and front matter that is not valid YAML now fails the build naming the file, instead of silently dropping the page's title and menu entry.
+- A photograph whose caption is only spaces or only markup, such as `<br>`, now takes its alt text from its title, or else its id, instead of having empty alt text.
 
 ## [0.3.3] - 2026-11-12
 

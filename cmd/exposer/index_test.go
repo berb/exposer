@@ -695,3 +695,26 @@ func TestARejectedSlugSuggestsOnlyWhatExists(t *testing.T) {
 		t.Errorf("failed with %q, want it to suggest tokyo", message)
 	}
 }
+
+func TestAltTextIsNeverEmpty(t *testing.T) {
+	// D-9: the caption, else the title, else the id -- and a caption or title
+	// that says nothing falls through rather than leaving alt="" behind.
+	str := func(s string) *string { return &s }
+	cases := []struct {
+		name           string
+		caption, title *string
+		want           string
+	}{
+		{"caption", str("A *quiet* harbour"), str("Harbour"), "A quiet harbour"},
+		{"title", nil, str("Harbour"), "Harbour"},
+		{"id", nil, nil, "a1b2c3d4e5f60718"},
+		{"markup-only caption", str("<br>"), str("Harbour"), "Harbour"},
+		{"blank caption", str("   "), str(" Harbour "), "Harbour"},
+		{"blank everything", str("   "), str("   "), "a1b2c3d4e5f60718"},
+	}
+	for _, c := range cases {
+		if got := altText(c.caption, c.title, "a1b2c3d4e5f60718"); got != c.want {
+			t.Errorf("%s: alt = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
