@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,11 +16,12 @@ import (
 // until someone edits it. It is the one command that writes into a library,
 // and it writes exactly one file there — never an original or a sidecar (R-1).
 func runInit(args []string) {
-	if len(args) != 1 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(os.Stderr, "usage: exposer init <library>")
-		os.Exit(2)
+	flags := flag.NewFlagSet("init", flag.ExitOnError)
+	flags.Usage = func() {
+		fmt.Fprintf(flags.Output(), "usage: exposer init [flags] <library>\n\n")
+		flags.PrintDefaults()
 	}
-	library := args[0]
+	library := parseWithLibrary(flags, args)
 
 	// A mistyped path should fail, not quietly start an empty library.
 	if info, err := os.Stat(library); err != nil || !info.IsDir() {
@@ -49,6 +51,6 @@ func runInit(args []string) {
 		fail("cannot write %s: %v", path, err)
 	}
 
-	fmt.Printf("wrote %s — every setting at its default; edit base_url and title, then: exposer build %s\n",
+	report("wrote %s — every setting at its default; edit base_url and title, then: exposer build %s",
 		path, library)
 }

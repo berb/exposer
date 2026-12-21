@@ -9,7 +9,7 @@
   <div><p class="label">Tags</p></div>
   <div>
     <h1>{{ .Title }}</h1>
-    <p class="meta">{{ len .Params.tags }} tags</p>
+    <p class="meta">{{ $n := len .Params.tags }}{{ $n }} tag{{ if ne $n 1 }}s{{ end }}</p>
   </div>
 </div>
 

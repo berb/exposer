@@ -753,3 +753,58 @@ func TestHugoFailureCarriesHugosOwnWords(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumIntroIsMarkdownWhereverItIsShown(t *testing.T) {
+	// R-3: the intro is Markdown. The album index rendered it and the album's
+	// own page printed the asterisks; a scraper wants the words alone (F-20).
+	site := buildSite(t, goodLibrary)
+
+	for _, page := range []string{"photos/albums/index.html", "photos/albums/harbour/index.html"} {
+		body := readFile(t, filepath.Join(site, page))
+		if !strings.Contains(body, "<em>working edge</em>") {
+			t.Errorf("%s does not render the album intro as Markdown", page)
+		}
+	}
+	body := readFile(t, filepath.Join(site, "photos/albums/harbour/index.html"))
+	m := regexp.MustCompile(`<meta property="og:description" content="([^"]*)"`).FindStringSubmatch(body)
+	if m == nil || !strings.Contains(m[1], "the working edge of the port") || strings.Contains(m[1], "*") {
+		t.Errorf("the album's og:description is %q, want the intro's words without markup", m)
+	}
+}
+
+func TestPhotosIndexSharesItsCanonicalAddress(t *testing.T) {
+	// §11 Q6: /photos/ declares the site root canonical, with an empty value.
+	// og:url tested that value for truthiness and fell back to /photos/, so a
+	// link preview named a different page from the one search engines keep.
+	site := buildSite(t, goodLibrary)
+	body := readFile(t, filepath.Join(site, "photos/index.html"))
+	canonical := regexp.MustCompile(`<link rel="canonical" href="([^"]*)"`).FindStringSubmatch(body)
+	ogURL := regexp.MustCompile(`<meta property="og:url" content="([^"]*)"`).FindStringSubmatch(body)
+	if canonical == nil || ogURL == nil || canonical[1] != ogURL[1] {
+		t.Errorf("photos/index.html: canonical %q, og:url %q; want the same address", canonical, ogURL)
+	}
+}
+
+func TestListingCountsAreSingularForOne(t *testing.T) {
+	// The fixture lists one album (the other is unlisted): "1 album", the way
+	// count.html says "1 photograph".
+	site := buildSite(t, goodLibrary)
+	body := readFile(t, filepath.Join(site, "photos/albums/index.html"))
+	if !strings.Contains(body, `<p class="meta">1 album</p>`) {
+		t.Errorf("the album index does not say \"1 album\"")
+	}
+}
+
+func TestAPlaceOnTheEquatorShowsItsCoordinates(t *testing.T) {
+	// Latitude 0 is falsy in a template; the place still has coordinates.
+	library := copyLibrary(t)
+	place := filepath.Join(library, "_data/locations/norway-bergen.yaml")
+	if err := os.WriteFile(place, []byte("tag: \"Location|Norway|Bergen\"\ntitle: Bergen\nlat: 0\nlon: 5.3221\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	site := buildSite(t, library)
+	body := readFile(t, filepath.Join(site, "photos/locations/norway-bergen/index.html"))
+	if !strings.Contains(body, `<p class="meta tech">0, 5.3221</p>`) {
+		t.Errorf("a place at latitude 0 shows no coordinates")
+	}
+}

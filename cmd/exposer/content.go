@@ -154,12 +154,20 @@ func toRenderPhoto(photo Photo, derivs []derivative, tone string, albumTitles, p
 		if derivs[i].Format != derivs[j].Format {
 			return derivs[i].Format < derivs[j].Format
 		}
-		return derivs[i].Width < derivs[j].Width
+		if derivs[i].Width != derivs[j].Width {
+			return derivs[i].Width < derivs[j].Width
+		}
+		// 400.jpg and 400sq.jpg can be equally wide; the order must not
+		// depend on which the manifest listed first (F-3).
+		return !derivs[i].Square && derivs[j].Square
 	})
 	captured := deref(photo.CapturedAt)
+	// The photograph's own shape, for layout (D-7). A square crop is not that
+	// shape, and on a portrait it can be the widest JPEG there is: 450x600
+	// renders 400.jpg at 300x400 but 400sq.jpg at 400x400.
 	width, height := 0, 0
 	for _, d := range derivs {
-		if d.Format == "jpeg" && d.Width > width {
+		if !d.Square && d.Format == "jpeg" && d.Width > width {
 			width, height = d.Width, d.Height
 		}
 	}

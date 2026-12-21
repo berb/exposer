@@ -280,3 +280,36 @@ func TestLocationPageIsTitledFromItsFile(t *testing.T) {
 		t.Errorf("a place without a file is headed %q, want its hierarchy", got)
 	}
 }
+
+func TestPhotoShapeIsNeverTheSquareCrop(t *testing.T) {
+	// D-7: the page lays a photograph out by its own shape. A 450x600 portrait
+	// gets 400.jpg at 300x400 and 400sq.jpg at 400x400; the square is the
+	// widest JPEG, and was taken for the photograph's shape.
+	derivs := []derivative{
+		{Width: 150, Height: 200, Format: "jpeg"},
+		{Width: 300, Height: 400, Format: "jpeg"},
+		{Width: 200, Height: 200, Format: "jpeg", Square: true},
+		{Width: 400, Height: 400, Format: "jpeg", Square: true},
+		{Width: 300, Height: 400, Format: "avif"},
+		{Width: 400, Height: 400, Format: "avif", Square: true},
+	}
+	got := toRenderPhoto(Photo{ID: "0123456789abcdef"}, derivs, "#000000", nil, nil)
+	if got.Width != 300 || got.Height != 400 {
+		t.Errorf("a 450x600 portrait is laid out at %dx%d, want 300x400", got.Width, got.Height)
+	}
+}
+
+func TestDerivativeOrderIgnoresTheManifestsOrder(t *testing.T) {
+	// F-3: a landscape's 400.jpg and 400sq.jpg are both 400 wide, and which
+	// comes first must not depend on the order they arrived in.
+	plain := derivative{Width: 400, Height: 267, Format: "jpeg", Public: "plain"}
+	square := derivative{Width: 400, Height: 400, Format: "jpeg", Public: "square", Square: true}
+	a := toRenderPhoto(Photo{ID: "0123456789abcdef"}, []derivative{plain, square}, "", nil, nil)
+	b := toRenderPhoto(Photo{ID: "0123456789abcdef"}, []derivative{square, plain}, "", nil, nil)
+	if !reflect.DeepEqual(a.Derivatives, b.Derivatives) {
+		t.Errorf("order depends on input: %v against %v", a.Derivatives, b.Derivatives)
+	}
+	if a.Width != 400 || a.Height != 267 {
+		t.Errorf("a 600x400 landscape is laid out at %dx%d, want 400x267", a.Width, a.Height)
+	}
+}

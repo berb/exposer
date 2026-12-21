@@ -30,7 +30,7 @@ The library is what a photographer already has: originals developed in darktable
 
 **R-2 (MUST)** Everything the site shows about one photograph comes from metadata in the original or its sidecar. There is no hand-maintained file per photo.
 
-**R-3 (SHOULD)** An album's title, intro and cover may live in `<library>/_data/albums/<slug>.yaml`, where `<slug>` is the album's slug (R-20), its tag's name slugified unless the file declares a `slug:` of its own — a file named anything else fails the build, naming the file it should be, since the photographs carry that slug and an album whose file disagrees would have an entry and no page. *Because* albums are a tag namespace (§11 Q3), their photographs can sit in any directory, so there is no album directory to hold the file.
+**R-3 (SHOULD)** An album's title, intro and cover may live in `<library>/_data/albums/<slug>.yaml`, where `<slug>` is the album's slug (R-20), its tag's name slugified unless the file declares a `slug:` of its own — a file named anything else fails the build, naming the file it should be, since the photographs carry that slug and an album whose file disagrees would have an entry and no page. *Because* albums are a tag namespace (§11 Q3), their photographs can sit in any directory, so there is no album directory to hold the file. The intro is Markdown, as a caption is (R-4), and where it is used as text — an `og:description` (F-20) — it carries its words without its markup.
 
 **R-4 (MUST)** Metadata contract — the fields consumed:
 

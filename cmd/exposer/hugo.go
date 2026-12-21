@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
@@ -133,11 +134,25 @@ func downloadHugo(platform, want, dir, binary string) {
 }
 
 // hugoFromArchive returns the hugo executable out of a release tarball.
+// isPinnedHugo reads `hugo version`. A release prints "hugo v0.166.0-<commit>
+// +<edition> <os>/<arch> ...", but a Hugo built without its commit -- by a
+// package manager, from a source tarball -- leaves "-<commit>" out, and goes
+// straight to "+extended" or to the space. Whatever follows the version, it
+// must not be more of a version: v0.166.01 and v0.166.0.1 are not v0.166.0.
+func isPinnedHugo(out string) bool {
+	rest, ok := strings.CutPrefix(out, "hugo v"+hugoVersion)
+	if !ok {
+		return false
+	}
+	return rest == "" || strings.ContainsRune("-+ \t\r\n", rune(rest[0]))
+}
+
 func hugoFromArchive(archive []byte) ([]byte, error) {
-	gz, err := gzip.NewReader(strings.NewReader(string(archive)))
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
 		return nil, err
 	}
+	defer gz.Close()
 	tr := tar.NewReader(gz)
 	for {
 		header, err := tr.Next()
@@ -153,14 +168,13 @@ func hugoFromArchive(archive []byte) ([]byte, error) {
 	}
 }
 
-// requireHugoVersion fails unless the binary reports the pinned version. Hugo
-// prints "hugo v0.166.0-<commit>+<edition> <os>/<arch> ...".
+// requireHugoVersion fails unless the binary reports the pinned version.
 func requireHugoVersion(binary string) {
 	out, err := exec.Command(binary, "version").Output()
 	if err != nil {
 		fail("cannot run %s version: %v", binary, err)
 	}
-	if !strings.HasPrefix(string(out), "hugo v"+hugoVersion+"-") {
+	if !isPinnedHugo(string(out)) {
 		fail("%s is %s, but this exposer renders with Hugo %s",
 			binary, strings.TrimSpace(string(out)), hugoVersion)
 	}

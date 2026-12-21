@@ -10,7 +10,8 @@
     {{/* R-19's tag prose, which is Markdown -- unlike a location's description
          (R-10), which is one line of YAML and prints as it stands. */}}
     {{ with .Params.note }}<div class="note">{{ . | markdownify }}</div>{{ end }}
-    {{ if .Params.lat }}<p class="meta tech">{{ .Params.lat }}, {{ .Params.lon }}</p>{{ end }}
+    {{/* isset: a place on the equator is at latitude 0, which is falsy. */}}
+    {{ if isset .Params "lat" }}<p class="meta tech">{{ .Params.lat }}, {{ .Params.lon }}</p>{{ end }}
   </div>
 </div>
 {{ partial "grid.html" (dict "ids" .Params.ids "base" .Params.scopeBase) }}

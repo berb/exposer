@@ -7,6 +7,16 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 ### Fixed
 
 - The configuration `exposer init` writes now describes addresses as they are made since 0.3.2: "Allgäu" is `allgaeu`, not `allgau`. Its `tag_slugs` example also names a tag that can have a page — a tag of one level, such as `Москва`, never gets one, so a build with the old example copied in failed.
+- A portrait photograph smaller than 800 pixels on its long edge is laid out in its own shape. Its square thumbnail could be wider than its largest image, and the page then reserved a square for it.
+- An album's intro is Markdown on the album's own page too, as it already was on the album index; the page used to print the asterisks and brackets. Link previews carry its words without the markup.
+- A link preview of `/photos/` names the page that address is published as, the front page, rather than `/photos/`.
+- The album and tag indexes say "1 album" and "1 tag" rather than "1 albums" and "1 tags".
+- A place on the equator, at latitude 0, shows its coordinates on its page; they were left out as if it had none.
+- A screen reader can open a photograph full screen. It activates the photograph by clicking the element announced as the button, and that click never reached the code that opens full screen. Beside a tall portrait, the empty part of the column is no longer part of the photograph's focus outline.
+- A Hugo of the right version is accepted however it was built. One built by a package manager or from source prints its version without a commit, and was refused as a different version — on macOS, where the Hugo on `PATH` is the only one exposer can use, that left no way to build.
+- `exposer derive --jobs 0` says that it needs at least one job, instead of stopping with Go's "all goroutines are asleep"; `--jobs -1` no longer crashes.
+- `exposer init` takes `-v` and `-q` like every other command, before or after the library, and `exposer serve -q` no longer prints a line per request.
+- A library whose path starts with `#` or `-`, such as `./#archive`, builds; exiftool read nothing from it and the build failed with "cannot parse exiftool output". When exiftool is missing, the error now says so instead of ending at "exiftool failed:".
 
 ## [0.3.3] - 2026-11-12
 

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -225,5 +227,47 @@ func TestDeriveRendersAgainWhenAJPEGsRightsChange(t *testing.T) {
 	// a render: what must not happen is a quiet cache hit.
 	if err == nil && !fresh {
 		t.Error("corrected rights were served from the cache entry stamped with the old ones")
+	}
+}
+
+func TestDeriveRefusesFewerThanOneJob(t *testing.T) {
+	// With no slot to hand out, every photograph waited for one and Go
+	// stopped the program with "all goroutines are asleep"; -1 panicked.
+	for _, jobs := range []string{"0", "-1"} {
+		message := catchFail(t, func() { runDerive([]string{"--jobs", jobs}) })
+		if !strings.Contains(message, "--jobs must be at least 1") {
+			t.Errorf("--jobs %s gave %q", jobs, message)
+		}
+	}
+}
+
+func TestDeriveFailsThroughFailNamingThePhotograph(t *testing.T) {
+	// A render failure went to os.Exit directly, which no test can survive,
+	// so the path that stops a build over a broken original went unexercised.
+	requireTools(t, "magick", "exiftool")
+	library, target := t.TempDir(), t.TempDir()
+	width, height := 900, 600
+	doc := Document{Photos: []Photo{{
+		ID: "0123456789abcdef", Source: "2024/missing.jpg", Published: true,
+		File: FileInfo{Width: &width, Height: &height},
+	}}}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(target, "index.json")
+	write(t, index, string(data))
+
+	// captured restores the output level, which -q would otherwise leave set
+	// for every test after this one.
+	var message string
+	captured(t, normal, func() {
+		message = catchFail(t, func() {
+			runDerive([]string{"-q", "--index", index, "--library", library,
+				"--cache", filepath.Join(target, "cache"), "--manifest", filepath.Join(target, "derivatives.json")})
+		})
+	})
+	if !strings.Contains(message, "1 photo(s) failed to render") || !strings.Contains(message, "2024/missing.jpg") {
+		t.Errorf("a photograph that cannot render gave %q", message)
 	}
 }

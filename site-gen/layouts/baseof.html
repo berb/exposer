@@ -279,12 +279,15 @@ ul.plain li { border-bottom: 1px solid var(--hair); padding: var(--step) 0; }
 .pager-step:nth-child(3) .pager-label { text-align: right; }
 
 /* D-11: the photo page's figure, and what it becomes full screen. */
-.viewer { margin: 0; }
+.viewer { margin: 0; max-width: min(100%, calc(78vh * var(--ar))); }
 /* Cap the height without breaking D-7's reserved box: constrain the width to
    whatever that height implies at this aspect ratio, so a tall portrait cannot
    push its own details off the screen. A capped photograph is left-aligned in
    its column, so it sits against the details rail to its left and the slack
-   joins the page margin (D-5) rather than opening a gap between the two. */
+   joins the page margin (D-5) rather than opening a gap between the two. The
+   figure takes the same cap as the frame: it is the fullscreen control, and
+   its focus ring and its clicks belong to the photograph, not to the empty
+   column beside a portrait. */
 .viewer .frame {
   display: block; max-width: min(100%, calc(78vh * var(--ar)));
   aspect-ratio: var(--ar); background: var(--tone, var(--hair));
@@ -296,7 +299,7 @@ ul.plain li { border-bottom: 1px solid var(--hair); padding: var(--step) 0; }
 
 /* D-1 holds here too: full screen keeps the site's own ground, so the surround
    is the same off-white as every other page rather than a dark field. */
-.viewer:fullscreen { background: var(--ground); width: 100vw; height: 100vh; margin: 0; }
+.viewer:fullscreen { background: var(--ground); width: 100vw; height: 100vh; max-width: none; margin: 0; }
 .viewer:fullscreen .frame {
   /* Drop the page layout entirely: no aspect box, no height cap, and no
      margin-left:auto, which would otherwise hold the photograph off-centre. */

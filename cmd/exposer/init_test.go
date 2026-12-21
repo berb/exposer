@@ -69,3 +69,30 @@ func TestInitRefusesAMissingLibrary(t *testing.T) {
 		t.Errorf("init created %s instead of failing", missing)
 	}
 }
+
+func TestInitSpeaksThroughTheOutputLevels(t *testing.T) {
+	// Every command takes -v and -q, on either side of the library, and says
+	// what it did through report -- so -q leaves nothing on stdout.
+	for _, args := range [][]string{{"-q", "LIB"}, {"LIB", "-q"}} {
+		library := t.TempDir()
+		for i := range args {
+			if args[i] == "LIB" {
+				args[i] = library
+			}
+		}
+		out, _ := captured(t, normal, func() {
+			if message := catchFail(t, func() { runInit(args) }); message != "" {
+				t.Fatalf("init %v failed: %s", args, message)
+			}
+		})
+		if out != "" {
+			t.Errorf("init %v printed %q under -q", args, out)
+		}
+	}
+
+	library := t.TempDir()
+	out, _ := captured(t, normal, func() { runInit([]string{library}) })
+	if !strings.Contains(out, "wrote ") {
+		t.Errorf("init said %q, want the file it wrote", out)
+	}
+}

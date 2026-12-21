@@ -129,12 +129,13 @@
     }
   }
 
-  // D-11 asks for a click on the photograph itself; D-9's way in without a
-  // pointer is the same element, above.
-  if (image) {
-    image.addEventListener("click", toggle);
-    image.style.cursor = "zoom-in";
-  }
+  // D-11 asks for a click on the photograph itself. The listener sits on the
+  // figure, the element that says it is a button: assistive technology
+  // activates a button by clicking that element, and a click there never
+  // reaches a listener on the image inside it. The figure is as wide as the
+  // photograph (baseof.html), so a click on it is a click on the photograph.
+  viewer.addEventListener("click", toggle);
+  viewer.style.cursor = "zoom-in";
 
   document.addEventListener("fullscreenchange", function () {
     var active = document.fullscreenElement === viewer;
@@ -146,7 +147,7 @@
     viewer.setAttribute("aria-pressed", active ? "true" : "false");
     viewer.setAttribute("aria-label",
       active ? "Leave full screen" : "Show the photograph full screen");
-    if (image) image.style.cursor = active ? "zoom-out" : "zoom-in";
+    viewer.style.cursor = active ? "zoom-out" : "zoom-in";
   });
 
   // A rotated phone or a moved window changes which derivative is right.

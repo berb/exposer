@@ -133,6 +133,11 @@ func runDerive(args []string) {
 	v, q := addOutputFlags(fs)
 	fs.Parse(args)
 	applyOutputFlags(v, q)
+	// One slot per job: with none, every photograph waits for a slot nobody
+	// hands out, and Go reports the deadlock rather than exposer the cause.
+	if *jobs < 1 {
+		fail("--jobs must be at least 1, not %d", *jobs)
+	}
 
 	cfg := configFor(*library, *configPath)
 	doc := loadDocument(*indexPath)
@@ -221,9 +226,7 @@ func runDerive(args []string) {
 
 	if len(failures) > 0 {
 		sort.Strings(failures)
-		fmt.Fprintf(os.Stderr, "%d photo(s) failed to render:\n%s\n",
-			len(failures), strings.Join(failures, "\n"))
-		os.Exit(1)
+		fail("%d photo(s) failed to render:\n%s", len(failures), strings.Join(failures, "\n"))
 	}
 
 	manifest := derivativeManifest{ParamHash: hash, Tooling: tooling, Photos: results, Tones: tones}

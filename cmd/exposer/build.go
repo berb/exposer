@@ -51,22 +51,7 @@ func runBuild(args []string) {
 		fmt.Fprintf(fs.Output(), "usage: exposer build [flags] <library>\n\n")
 		fs.PrintDefaults()
 	}
-	// The library usually comes first, as people type it, but the flag package
-	// stops at the first positional argument. So parse the flags on whichever
-	// side of it they were written, and require exactly one library.
-	var library string
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		library, args = args[0], args[1:]
-	}
-	v, q := addOutputFlags(fs)
-	fs.Parse(args)
-	applyOutputFlags(v, q)
-	if library == "" && fs.NArg() == 1 {
-		library = fs.Arg(0)
-	} else if fs.NArg() != 0 || library == "" {
-		fs.Usage()
-		os.Exit(2)
-	}
+	library := parseWithLibrary(fs, args)
 
 	if info, err := os.Stat(library); err != nil || !info.IsDir() {
 		fail("%s is not a library directory", library)

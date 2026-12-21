@@ -240,16 +240,27 @@ func runExifTool(library string, rels []string) map[string]map[string]any {
 }
 
 // exifToolBatch reads files in one exiftool process. The names go in on stdin
-// (-@ -), since a large library's would not fit on a command line; each line
-// is one name, and every name begins with the library's path, so none can be
-// mistaken for an option.
+// (-@ -), since a large library's would not fit on a command line, one per
+// line. An argument file reads a line starting with # as a comment, one
+// starting with - as an option, and drops leading space, so a library given as
+// ./#archive or ./-archive -- which filepath.Join cleans to #archive and
+// -archive -- read nothing. The names go in absolute, which no such rule
+// touches, and each entry's SourceFile is put back to the name the caller
+// knows it by.
 func exifToolBatch(library string, rels []string) ([]map[string]any, error) {
 	if len(rels) == 0 {
 		return nil, nil
 	}
+	root, err := filepath.Abs(library)
+	if err != nil {
+		return nil, fmt.Errorf("cannot resolve %s: %v", library, err)
+	}
 	var names bytes.Buffer
+	known := make(map[string]string, len(rels))
 	for _, rel := range rels {
-		names.WriteString(filepath.Join(library, rel))
+		absolute := filepath.Join(root, rel)
+		known[absolute] = filepath.Join(library, rel)
+		names.WriteString(absolute)
 		names.WriteByte('\n')
 	}
 
@@ -257,7 +268,13 @@ func exifToolBatch(library string, rels []string) ([]map[string]any, error) {
 	cmd := exec.Command("exiftool", append(append([]string{}, exifArgs...), "-@", "-")...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = &names, &stdout, &stderr
 	if err := cmd.Run(); err != nil && stdout.Len() == 0 {
-		return nil, fmt.Errorf("exiftool failed: %s", strings.TrimSpace(stderr.String()))
+		// Not installed, or killed: then stderr is empty and the error is
+		// the only thing that says what happened.
+		why := strings.TrimSpace(stderr.String())
+		if why == "" {
+			why = err.Error()
+		}
+		return nil, fmt.Errorf("exiftool failed: %s", why)
 	}
 
 	var entries []map[string]any
@@ -266,6 +283,11 @@ func exifToolBatch(library string, rels []string) ([]map[string]any, error) {
 	if stdout.Len() > 0 {
 		if err := dec.Decode(&entries); err != nil {
 			return nil, fmt.Errorf("cannot parse exiftool output: %v", err)
+		}
+	}
+	for _, entry := range entries {
+		if name, ok := known[toString(entry["SourceFile"])]; ok {
+			entry["SourceFile"] = name
 		}
 	}
 	return entries, nil

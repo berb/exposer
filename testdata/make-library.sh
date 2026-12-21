@@ -136,7 +136,7 @@ cat > $root/_data/albums/harbour.yaml <<'YAML'
 tag: "Album|Harbour"
 title: Harbour
 intro: |
-  A morning spent walking the working edge of the port, before anyone
+  A morning spent walking the *working edge* of the port, before anyone
   else was awake.
 cover: harbour-dawn.jpg
 YAML
