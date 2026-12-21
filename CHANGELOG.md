@@ -12,6 +12,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A link preview of `/photos/` names the page that address is published as, the front page, rather than `/photos/`.
 - The album and tag indexes say "1 album" and "1 tag" rather than "1 albums" and "1 tags".
 - A place on the equator, at latitude 0, shows its coordinates on its page; they were left out as if it had none.
+- A screen reader can open a photograph full screen. It activates the photograph by clicking the element announced as the button, and that click never reached the code that opens full screen. Beside a tall portrait, the empty part of the column is no longer part of the photograph's focus outline.
 
 ## [0.3.3] - 2026-11-12
 
