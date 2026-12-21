@@ -17,6 +17,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - `exposer derive --jobs 0` says that it needs at least one job, instead of stopping with Go's "all goroutines are asleep"; `--jobs -1` no longer crashes.
 - `exposer init` takes `-v` and `-q` like every other command, before or after the library, and `exposer serve -q` no longer prints a line per request.
 - A library whose path starts with `#` or `-`, such as `./#archive`, builds; exiftool read nothing from it and the build failed with "cannot parse exiftool output". When exiftool is missing, the error now says so instead of ending at "exiftool failed:".
+- A file under `_data/gear/` that names no camera or lens now fails the build even when no published photograph records a camera or lens, as it already did when one did.
 
 ## [0.3.3] - 2026-11-12
 

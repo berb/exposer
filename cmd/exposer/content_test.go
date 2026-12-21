@@ -313,3 +313,27 @@ func TestDerivativeOrderIgnoresTheManifestsOrder(t *testing.T) {
 		t.Errorf("a 600x400 landscape is laid out at %dx%d, want 400x267", a.Width, a.Height)
 	}
 }
+
+func TestGearDescriptionsAreCheckedWithoutAnyGear(t *testing.T) {
+	// R-17 holds for a library of scans too: with no camera or lens on any
+	// published photograph there is no gear page, but a file describing gear
+	// still names nothing.
+	library := t.TempDir()
+	gear := filepath.Join(library, libraryData, "gear")
+	if err := os.MkdirAll(gear, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(gear, "nonexistent.md"), "Names no camera and no lens.\n")
+
+	photo := Photo{ID: "a1b2c3d4e5f60718", Published: true}
+	captured := "2024-03-02T09:00:00"
+	photo.CapturedAt = &captured
+	renders := map[string]renderPhoto{photo.ID: {ID: photo.ID, CapturedAt: captured, Year: "2024", Month: "03"}}
+
+	message := catchFail(t, func() {
+		buildPages(Document{Photos: []Photo{photo}}, []Photo{photo}, renders, defaultConfig(), library)
+	})
+	if !strings.Contains(message, "nonexistent") || !strings.Contains(message, "camera or lens") {
+		t.Errorf("fail() said %q, want it to name the file and the requirement", message)
+	}
+}

@@ -508,8 +508,10 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 		group := gearGroups[len(gearGroups)-1]
 		group["sections"] = append(group["sections"].([]map[string]any), section)
 	}
+	// R-17's check runs whether or not there is a gear page: a library of
+	// scans carries no camera, and a file describing one is still a mistake.
+	checkGearDescriptions(library, gearFiles)
 	if len(gearGroups) > 0 {
-		checkGearDescriptions(library, gearFiles)
 		add(page{
 			path: filepath.Join("photos", "gear", "_index.md"), title: "Gear",
 			layout: "gear", menu: true, weight: 5,
