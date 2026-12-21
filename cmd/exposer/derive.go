@@ -345,7 +345,8 @@ func derivePhoto(photo Photo, library, cacheRoot, hash, darktable string, cfg co
 	if isRaw(source) {
 		base = filepath.Join(scratch, "base.jpg")
 		os.Remove(base)
-		if err := developRaw(source, base, largest(cfg.Derivatives.Widths), scratch); err != nil {
+		bound := rawDevelopBound(longEdge, shortEdge, sizes, squares)
+		if err := developRaw(source, base, bound, scratch); err != nil {
 			return nil, "", false, err
 		}
 	}
@@ -465,6 +466,20 @@ func namePublic(id string, derivs []derivative, hashes map[string]string) {
 		derivs[i].Public = filepath.Join("photos", "img", id[:2], id,
 			fmt.Sprintf("%s-%s.%s.%s", id, stem, hashes[cached], ext))
 	}
+}
+
+// rawDevelopBound is the long edge darktable develops a RAW to: enough for the
+// largest size, and enough that the short edge still covers the largest square
+// crop. Bounding by the widths alone left a panorama's short edge below the
+// square it was cut to, and the square was upscaled (F-5). Never past the
+// original's own long edge.
+func rawDevelopBound(longEdge, shortEdge int, sizes, squares []int) int {
+	bound := largest(sizes)
+	if square := largest(squares); square > 0 && shortEdge > 0 {
+		// ceil(square * longEdge / shortEdge)
+		bound = max(bound, (square*longEdge+shortEdge-1)/shortEdge)
+	}
+	return min(bound, longEdge)
 }
 
 // developRaw reproduces the darktable edit headlessly (F-4). The core flags keep

@@ -308,3 +308,31 @@ func TestDeriveFailsThroughFailNamingThePhotograph(t *testing.T) {
 		t.Errorf("a photograph that cannot render gave %q", message)
 	}
 }
+
+func TestARawIsDevelopedLargeEnoughForItsSquares(t *testing.T) {
+	// F-5: nothing is upscaled. darktable used to develop to the largest
+	// width alone, and a panorama's short edge then fell below its squares.
+	defaults := defaultConfig().Derivatives
+	cases := []struct {
+		name            string
+		long, short     int
+		widths, squares []int
+		want            int
+	}{
+		{"3:2 with the default ladder", 6000, 4000, defaults.Widths, defaults.SquareWidths, 2400},
+		{"8:1 panorama", 12000, 1500, defaults.Widths, defaults.SquareWidths, 3200},
+		{"small widths, large squares", 6000, 4000, []int{400}, []int{400}, 600},
+		{"never past the original", 1000, 100, []int{200}, []int{400}, 1000},
+	}
+	for _, c := range cases {
+		sizes, squares := ladder(c.widths, c.long), ladder(c.squares, c.short)
+		got := rawDevelopBound(c.long, c.short, sizes, squares)
+		if got != c.want {
+			t.Errorf("%s: developed to %d, want %d", c.name, got, c.want)
+		}
+		// The short edge at that bound covers every square cut from it.
+		if short := got * c.short / c.long; largest(squares) > short && got < c.long {
+			t.Errorf("%s: short edge %d is below the %d square", c.name, short, largest(squares))
+		}
+	}
+}
