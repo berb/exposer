@@ -695,3 +695,198 @@ func TestARejectedSlugSuggestsOnlyWhatExists(t *testing.T) {
 		t.Errorf("failed with %q, want it to suggest tokyo", message)
 	}
 }
+
+func TestAltTextIsNeverEmpty(t *testing.T) {
+	// D-9: the caption, else the title, else the id -- and a caption or title
+	// that says nothing falls through rather than leaving alt="" behind.
+	str := func(s string) *string { return &s }
+	cases := []struct {
+		name           string
+		caption, title *string
+		want           string
+	}{
+		{"caption", str("A *quiet* harbour"), str("Harbour"), "A quiet harbour"},
+		{"title", nil, str("Harbour"), "Harbour"},
+		{"id", nil, nil, "a1b2c3d4e5f60718"},
+		{"markup-only caption", str("<br>"), str("Harbour"), "Harbour"},
+		{"blank caption", str("   "), str(" Harbour "), "Harbour"},
+		{"blank everything", str("   "), str("   "), "a1b2c3d4e5f60718"},
+	}
+	for _, c := range cases {
+		if got := altText(c.caption, c.title, "a1b2c3d4e5f60718"); got != c.want {
+			t.Errorf("%s: alt = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// describe writes one file under _data/<kind>/ and returns the library.
+func describe(t *testing.T, library, kind, name, content string) {
+	t.Helper()
+	dir := filepath.Join(library, libraryData, kind)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, name), content)
+}
+
+func TestAlbumAndPlaceFilesAreReadStrictly(t *testing.T) {
+	// A misspelt key used to be dropped: "unlsited: true" published the album
+	// in every index it meant to stay out of.
+	harbour := []Photo{publishedWithAlbums("a1", "Harbour")}
+	cases := []struct{ name, file, want string }{
+		{"misspelt key", "tag: Album|Harbour\nunlsited: true\n", "unlsited"},
+		{"another namespace", "tag: Location|Harbour\n", "Album|<name>"},
+		{"no name", "tag: \"Album|\"\n", "Album|<name>"},
+		{"two documents", "tag: Album|Harbour\n---\nunlisted: true\n", "more than one YAML document"},
+	}
+	for _, c := range cases {
+		library := t.TempDir()
+		describe(t, library, "albums", "harbour.yaml", c.file)
+		message := catchFail(t, func() { loadAlbums(library, harbour) })
+		if !strings.Contains(message, "harbour.yaml") || !strings.Contains(message, c.want) {
+			t.Errorf("%s: failed with %q, want the file and %q named", c.name, message, c.want)
+		}
+	}
+
+	bergen := []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}}
+	library := t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\nlatt: 60.39\n")
+	message := catchFail(t, func() { loadLocations(library, bergen) })
+	if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, "latt") {
+		t.Errorf("failed with %q, want the file and the misspelt key named", message)
+	}
+}
+
+func TestADescribedTagIsReadAsASidecarsIs(t *testing.T) {
+	// A sidecar's tag is trimmed segment by segment, so the file's must be,
+	// or "Album| Harbour" describes an album no photograph is in.
+	library := t.TempDir()
+	describe(t, library, "albums", "harbour.yaml", "tag: \"Album| Harbour \"\ntitle: The harbour\n")
+	var albums []Album
+	if message := catchFail(t, func() {
+		albums = loadAlbums(library, []Photo{publishedWithAlbums("a1", "Harbour")})
+	}); message != "" {
+		t.Fatalf("failed with %q", message)
+	}
+	if len(albums) != 1 || albums[0].Title != "The harbour" {
+		t.Errorf("albums = %+v, want Harbour titled from its file", albums)
+	}
+}
+
+func TestTwoFilesDescribingOneNameFailTheBuild(t *testing.T) {
+	// The second file used to replace the first without a word.
+	library := t.TempDir()
+	describe(t, library, "albums", "harbour.yaml", "tag: Album|Harbour\n")
+	describe(t, library, "albums", "harbour-again.yaml", "tag: Album|Harbour\nunlisted: true\n")
+	message := catchFail(t, func() { loadAlbums(library, []Photo{publishedWithAlbums("a1", "Harbour")}) })
+	if !strings.Contains(message, "harbour.yaml") || !strings.Contains(message, "harbour-again.yaml") {
+		t.Errorf("failed with %q, want both files named", message)
+	}
+
+	library = t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\n")
+	describe(t, library, "locations", "bergen.yaml", "tag: Location|Norway|Bergen\n")
+	message = catchFail(t, func() {
+		loadLocations(library, []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}})
+	})
+	if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, "bergen.yaml and") {
+		t.Errorf("failed with %q, want both files named", message)
+	}
+}
+
+func TestConfigurationIsOneDocument(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "exposer.yaml")
+	write(t, path, "title: A Library\n---\nbase_url: https://example.org/\n")
+	message := catchFail(t, func() { loadConfig(path) })
+	if !strings.Contains(message, "more than one YAML document") {
+		t.Errorf("failed with %q, want the second document named", message)
+	}
+}
+
+func TestAPlacesCoordinatesAreAPairOnTheMap(t *testing.T) {
+	bergen := []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}}
+	cases := []struct{ name, coordinates, want string }{
+		{"latitude alone", "lat: 60.39\n", "both 'lat' and 'lon'"},
+		{"longitude alone", "lon: 5.32\n", "both 'lat' and 'lon'"},
+		{"latitude past the pole", "lat: 95\nlon: 5.32\n", "between -90 and 90"},
+		{"longitude past the antimeridian", "lat: 60.39\nlon: 185\n", "between -180 and 180"},
+		{"not a number", "lat: .nan\nlon: 5.32\n", "between -90 and 90"},
+	}
+	for _, c := range cases {
+		library := t.TempDir()
+		describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\n"+c.coordinates)
+		message := catchFail(t, func() { loadLocations(library, bergen) })
+		if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, c.want) {
+			t.Errorf("%s: failed with %q, want the file and %q", c.name, message, c.want)
+		}
+	}
+
+	library := t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\nlat: -90\nlon: 180\n")
+	if message := catchFail(t, func() { loadLocations(library, bergen) }); message != "" {
+		t.Errorf("coordinates at the edge of their range failed with %q", message)
+	}
+}
+
+func TestADescribedAlbumNobodyPublishesStillClaimsItsSlug(t *testing.T) {
+	// R-20: every name someone described in a file gets its address checked,
+	// published or not. Album|東京 declaring "tokyo" and a published
+	// Album|Tokyo both entered the index as "tokyo".
+	library := t.TempDir()
+	describe(t, library, "albums", "tokyo.yaml", "tag: \"Album|東京\"\nslug: tokyo\n")
+	photos := []Photo{
+		{ID: "a1", Published: false, albumTags: []string{"東京"}},
+		publishedWithAlbums("a2", "Tokyo"),
+	}
+	message := catchFail(t, func() { loadAlbums(library, photos) })
+	if !strings.Contains(message, "tokyo") || !strings.Contains(message, "Tokyo") {
+		t.Errorf("failed with %q, want the clash on tokyo named", message)
+	}
+}
+
+func TestADuplicateCopyStillNamesItsPhotograph(t *testing.T) {
+	// The library holds both copies; dedupeOriginals keeps one. A featured
+	// list or a cover naming the other used to fail as "not a photo in the
+	// library".
+	taken := "2024-03-04T07:12:00"
+	photo := func(source string) Photo {
+		return Photo{
+			ID: "abc123abc123abc1", Source: source, Published: true, Rating: 4, CapturedAt: &taken,
+			File: FileInfo{SHA256: "abc123"}, albumTags: []string{"Street"},
+		}
+	}
+	kept, _ := dedupeOriginals([]Photo{photo("inbox/copy-of-lamp.jpg"), photo("2023/11/street-lamp.jpg")})
+
+	library := t.TempDir()
+	describe(t, library, ".", featuredFile, "- inbox/copy-of-lamp.jpg\n- 2023/11/street-lamp.jpg\n")
+	var featured []string
+	if message := catchFail(t, func() { featured = loadFeatured(library, kept) }); message != "" {
+		t.Fatalf("featuring the copy failed with %q", message)
+	}
+	if len(featured) != 1 || featured[0] != "abc123abc123abc1" {
+		t.Errorf("featured = %v, want the one photograph once", featured)
+	}
+
+	describe(t, library, "albums", "street.yaml", "tag: Album|Street\ncover: copy-of-lamp.jpg\n")
+	var albums []Album
+	if message := catchFail(t, func() { albums = loadAlbums(library, kept) }); message != "" {
+		t.Fatalf("a cover naming the copy failed with %q", message)
+	}
+	if len(albums) != 1 || albums[0].Cover == nil || *albums[0].Cover != "abc123abc123abc1" {
+		t.Errorf("albums = %+v, want the photograph as cover", albums)
+	}
+}
+
+func TestATagUnderGearIsNeverCurated(t *testing.T) {
+	// R-8 asks whether a photograph was curated into a listing. A sidecar's
+	// own Gear|Tripod is gear to every later stage, so it is gear here too;
+	// a category merely starting with the word is not.
+	display := [][]string{{"Gear", "Tripod"}, {"Gear", "Lens", "Some 40mm"}}
+	if got := curatedCount(display); got != 0 {
+		t.Errorf("curatedCount = %d for gear alone, want 0", got)
+	}
+	display = append(display, []string{"Gear Review", "Tripod"})
+	if got := curatedCount(display); got != 1 {
+		t.Errorf("curatedCount = %d, want Gear Review counted", got)
+	}
+}

@@ -508,8 +508,10 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 		group := gearGroups[len(gearGroups)-1]
 		group["sections"] = append(group["sections"].([]map[string]any), section)
 	}
+	// R-17's check runs whether or not there is a gear page: a library of
+	// scans carries no camera, and a file describing one is still a mistake.
+	checkGearDescriptions(library, gearFiles)
 	if len(gearGroups) > 0 {
-		checkGearDescriptions(library, gearFiles)
 		add(page{
 			path: filepath.Join("photos", "gear", "_index.md"), title: "Gear",
 			layout: "gear", menu: true, weight: 5,
@@ -708,13 +710,17 @@ func tagDescription(library, slug string) string {
 
 // describedBy reads one Markdown description out of the library's _data. The
 // front matter is dropped: the photographer may have written a title there, but
-// the page already has one, and what is wanted is the prose.
+// the page already has one, and what is wanted is the prose. It must still
+// parse, or what the photographer wrote there would be printed as prose.
 func describedBy(library, kind, name string) string {
-	raw, err := os.ReadFile(filepath.Join(library, libraryData, kind, name+".md"))
+	path := filepath.Join(library, libraryData, kind, name+".md")
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	_, body := splitFrontMatter(string(raw))
+	head, body := splitFrontMatter(string(raw))
+	var ignored any
+	readFrontMatter(path, head, &ignored)
 	return strings.TrimSpace(body)
 }
 
@@ -806,7 +812,9 @@ func loadLibraryPages(library string, existing []page) []page {
 		if err != nil {
 			fail("cannot read %s: %v", filepath.Join(dir, name), err)
 		}
-		meta, body := splitFrontMatter(string(raw))
+		head, body := splitFrontMatter(string(raw))
+		var meta pageMeta
+		readFrontMatter(filepath.Join(dir, name), head, &meta)
 		if meta.Title == "" {
 			meta.Title = strings.TrimSuffix(name, ".md")
 		}
@@ -828,32 +836,37 @@ type pageMeta struct {
 	Weight int    `yaml:"weight"` // menu order; ties fall back to title
 }
 
-// splitFrontMatter pulls optional YAML off the top of a page.
-func splitFrontMatter(raw string) (pageMeta, string) {
-	var meta pageMeta
-	body := strings.TrimPrefix(raw, "\ufeff")
-	if !strings.HasPrefix(body, "---\n") {
-		return meta, body
+// splitFrontMatter pulls optional YAML off the top of a Markdown file: the
+// lines between an opening "---" line and the next "---" line. A file need not
+// carry any, and one whose front matter never closes is all body. Line endings
+// are normalised first, so a file saved with CRLF reads as one saved with LF.
+func splitFrontMatter(raw string) (head, body string) {
+	text := strings.ReplaceAll(strings.TrimPrefix(raw, "\ufeff"), "\r\n", "\n")
+	first, rest, found := strings.Cut(text, "\n")
+	if !found || strings.TrimRight(first, " \t") != "---" {
+		return "", text
 	}
-	end := strings.Index(body[4:], "\n---")
-	if end < 0 {
-		return meta, body
+	lines := strings.SplitAfter(rest, "\n")
+	for i, line := range lines {
+		if strings.TrimRight(line, " \t\n") == "---" {
+			// The body starts after the closing line, not merely its newline:
+			// leaving the "---" behind makes Markdown render a stray rule.
+			return strings.Join(lines[:i], ""), strings.TrimLeft(strings.Join(lines[i+1:], ""), "\n")
+		}
 	}
-	head := body[4 : 4+end]
-	// Step past the closing delimiter's own line, not merely its newline —
-	// leaving the "---" behind makes Markdown render a stray horizontal rule.
-	rest := body[4+end+1:]
-	if cut := strings.Index(rest, "\n"); cut >= 0 {
-		rest = rest[cut+1:]
-	} else {
-		rest = ""
-	}
-	rest = strings.TrimLeft(rest, "\n")
+	return "", text
+}
 
-	if err := yaml.Unmarshal([]byte(head), &meta); err != nil {
-		return pageMeta{}, body
+// readFrontMatter decodes front matter into out, failing the build on YAML that
+// does not parse: a page whose title, menu entry and weight silently vanish,
+// with the YAML printed on the page instead, is a worse outcome than a stop.
+func readFrontMatter(path, head string, out any) {
+	if strings.TrimSpace(head) == "" {
+		return
 	}
-	return meta, rest
+	if err := yaml.Unmarshal([]byte(head), out); err != nil {
+		fail("%s: front matter is not valid YAML: %v", path, err)
+	}
 }
 
 // albumYears is F-7's date on an album: one year when every photograph was taken

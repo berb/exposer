@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -111,6 +112,10 @@ type Photo struct {
 
 	albumTags     []string
 	locationPaths [][]string
+	// aliases are the paths of byte-identical copies dedupeOriginals folded
+	// into this photograph. The library still holds them, so R-16 and R-3 may
+	// name the photograph by any of them.
+	aliases []string
 	// R-8 asks whether a photograph was given a way to be found. Gear tags are
 	// derived from EXIF, not curated, so they are counted separately.
 	curatedTags int
@@ -305,6 +310,23 @@ func toString(v any) string {
 	}
 }
 
+// altText is D-9's alt text: the caption, else the title, else the photo id.
+// Each is skipped when it says nothing -- a caption of spaces, or one that is
+// all markup, like "<br>" -- since alt text must never be empty.
+func altText(caption, title *string, id string) string {
+	if caption != nil {
+		if text := markdownText(*caption); text != "" {
+			return text
+		}
+	}
+	if title != nil {
+		if text := strings.TrimSpace(*title); text != "" {
+			return text
+		}
+	}
+	return id
+}
+
 // pick returns the first non-empty value, mirroring the Python first().
 func pick(sources ...any) *string {
 	for _, v := range sources {
@@ -448,6 +470,21 @@ func classifyTags(hierarchical []string) (albums []string, locations [][]string,
 
 // buildDimensions: RAW files carry no File:ImageWidth; Composite:ImageSize is
 // present for both.
+// curatedCount is how many display tags a photographer chose, for R-8. Every
+// tag under Gear is left out, whoever wrote it: a sidecar's own Gear|Tripod is
+// shown and listed as gear by every later stage, and gear tags are no listing
+// §12 criterion 4 accepts, so counting it here passed a photograph the build
+// then failed at assembly.
+func curatedCount(display [][]string) int {
+	count := 0
+	for _, path := range display {
+		if path[0] != gearNamespace {
+			count++
+		}
+	}
+	return count
+}
+
 // gearKind is the level between Gear and the equipment itself: a camera body
 // and a lens are different kinds of thing, and saying so lets a listing put the
 // bodies before the glass without guessing from the name.
@@ -520,7 +557,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 		rating = int(*r)
 	}
 	albums, locations, display := classifyTags(asStrings(lookup(sidecar, "XMP:HierarchicalSubject")))
-	curated := len(display)
+	curated := curatedCount(display)
 	// R-15: the camera and lens are already in the metadata contract (R-4);
 	// tagging them costs nothing and turns "everything shot with this lens"
 	// into a page.
@@ -558,12 +595,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 	// D-9 wants non-empty alt text; the id is the last resort when the library
 	// offers nothing to say about the photo. A caption is Markdown (R-4), and
 	// alt text is read aloud, so it carries the words without the syntax.
-	alt := sum[:16]
-	if caption != nil {
-		alt = markdownText(*caption)
-	} else if title != nil {
-		alt = *title
-	}
+	alt := altText(caption, title, sum[:16])
 
 	var creator *string
 	if list := asStrings(lookup(sidecar, "XMP:Creator")); len(list) > 0 {
@@ -770,6 +802,9 @@ func loadFeatured(library string, photos []Photo) []string {
 	bySource := make(map[string]*Photo, len(photos))
 	for i := range photos {
 		bySource[filepath.ToSlash(photos[i].Source)] = &photos[i]
+		for _, alias := range photos[i].aliases {
+			bySource[filepath.ToSlash(alias)] = &photos[i]
+		}
 	}
 
 	featured := make([]string, 0, len(listed))
@@ -818,6 +853,39 @@ func readYAMLDir(dir string, into func(path string, data []byte)) {
 	}
 }
 
+// decodeStrict reads one YAML document into out. A key the struct does not
+// know fails the build, as it does in the configuration: "unlsited: true" in an
+// album file would otherwise publish in every index the album meant to stay
+// out of. So does a second document, whose settings would be dropped unread.
+func decodeStrict(path string, data []byte, out any) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		fail("%s: %v", path, err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		fail("%s: holds more than one YAML document; everything after the first '---' would be ignored", path)
+	}
+}
+
+// declaredTag reads the tag an album or location file describes, normalised as
+// a sidecar's tag is -- segments trimmed, empty ones dropped -- so that the file
+// and the photographs name the same thing the same way. It returns the
+// segments below the namespace.
+func declaredTag(path, tag, namespace, shape string) []string {
+	var parts []string
+	for _, part := range strings.Split(tag, "|") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			parts = append(parts, trimmed)
+		}
+	}
+	if len(parts) < 2 || parts[0] != namespace {
+		fail("%s: 'tag' must look like '%s', not %q", path, shape, tag)
+	}
+	return parts[1:]
+}
+
 func loadAlbums(library string, photos []Photo) []Album {
 	byTag := map[string][]*Photo{}
 	for i := range photos {
@@ -830,15 +898,13 @@ func loadAlbums(library string, photos []Photo) []Album {
 	declaredFile := map[string]string{}
 	readYAMLDir(filepath.Join(library, libraryData, "albums"), func(path string, data []byte) {
 		var meta albumMeta
-		if err := yaml.Unmarshal(data, &meta); err != nil {
-			fail("%s: %v", path, err)
+		decodeStrict(path, data, &meta)
+		name := strings.Join(declaredTag(path, meta.Tag, albumNamespace, "Album|<name>"), "|")
+		if previous, twice := declaredFile[name]; twice {
+			fail("%s and %s both describe %q", previous, path, albumNamespace+"|"+name)
 		}
-		parts := strings.SplitN(meta.Tag, "|", 2)
-		if len(parts) != 2 {
-			fail("%s: 'tag' must look like 'Album|<name>'", path)
-		}
-		declared[parts[1]] = meta
-		declaredFile[parts[1]] = path
+		declared[name] = meta
+		declaredFile[name] = path
 	})
 
 	var unknown []string
@@ -898,7 +964,9 @@ func loadAlbums(library string, photos []Photo) []Album {
 				continue
 			}
 		}
-		if len(published) > 0 {
+		// R-20: the names that get a page are those on published photographs
+		// and every name someone described in a file.
+		if len(published) > 0 || hasMeta {
 			checkSlug("album", name, slug, slugOwner)
 		}
 		if hasMeta {
@@ -912,7 +980,7 @@ func loadAlbums(library string, photos []Photo) []Album {
 		if hasMeta && meta.Cover != "" {
 			var matches []*Photo
 			for _, p := range members {
-				if filepath.Base(p.Source) == meta.Cover {
+				if p.namedBy(meta.Cover) {
 					matches = append(matches, p)
 				}
 			}
@@ -1022,18 +1090,15 @@ func loadLocations(library string, photos []Photo) []Location {
 	declaredFile := map[string]string{}
 	readYAMLDir(filepath.Join(library, libraryData, "locations"), func(path string, data []byte) {
 		var meta locationMeta
-		if err := yaml.Unmarshal(data, &meta); err != nil {
-			fail("%s: %v", path, err)
+		decodeStrict(path, data, &meta)
+		place := declaredTag(path, meta.Tag, locationNamespace, "Location|<place>")
+		key := strings.Join(place, "\x00")
+		if previous, twice := declaredFile[key]; twice {
+			fail("%s and %s both describe %q", previous, path, locationNamespace+"|"+strings.Join(place, "|"))
 		}
-		parts := strings.Split(meta.Tag, "|")
-		if len(parts) < 2 || parts[0] != locationNamespace {
-			fail("%s: 'tag' must look like 'Location|<place>'", path)
-		}
-		for i := range parts {
-			parts[i] = strings.TrimSpace(parts[i])
-		}
-		declared[strings.Join(parts[1:], "\x00")] = meta
-		declaredFile[strings.Join(parts[1:], "\x00")] = path
+		checkCoordinates(path, meta.Lat, meta.Lon)
+		declared[key] = meta
+		declaredFile[key] = path
 	})
 
 	var unknown []string
@@ -1140,6 +1205,24 @@ func loadLocations(library string, photos []Photo) []Location {
 	return locations
 }
 
+// checkCoordinates holds a place's coordinates to what a map can show: both or
+// neither, each in its range. Half a pair used to be counted as mapped and
+// then dropped by every page, and a latitude of 95 failed only the schema.
+func checkCoordinates(path string, lat, lon *float64) {
+	if (lat == nil) != (lon == nil) {
+		fail("%s: a place's coordinates are a pair; give both 'lat' and 'lon', or neither", path)
+	}
+	if lat == nil {
+		return
+	}
+	if !(*lat >= -90 && *lat <= 90) {
+		fail("%s: 'lat' must be between -90 and 90, not %v", path, *lat)
+	}
+	if !(*lon >= -180 && *lon <= 180) {
+		fail("%s: 'lon' must be between -180 and 180, not %v", path, *lon)
+	}
+}
+
 // dedupeOriginals collapses byte-identical originals imported more than once.
 //
 // The id is a content hash (§11 Q7), so two copies of one photograph claim the
@@ -1178,6 +1261,9 @@ func dedupeOriginals(photos []Photo) ([]Photo, int) {
 					group[0].Source, other.Source))
 			}
 		}
+		for _, other := range group[1:] {
+			group[0].aliases = append(group[0].aliases, other.Source)
+		}
 		kept = append(kept, group[0])
 		collapsed += len(group) - 1
 		for _, other := range group[1:] {
@@ -1191,6 +1277,20 @@ func dedupeOriginals(photos []Photo) ([]Photo, int) {
 			len(conflicts), strings.Join(conflicts, "\n"))
 	}
 	return kept, collapsed
+}
+
+// namedBy reports whether a file name is this photograph's, under its own path
+// or a duplicate's, as an album's cover: names it.
+func (p *Photo) namedBy(name string) bool {
+	if filepath.Base(p.Source) == name {
+		return true
+	}
+	for _, alias := range p.aliases {
+		if filepath.Base(alias) == name {
+			return true
+		}
+	}
+	return false
 }
 
 func curationFingerprint(photo Photo) string {
@@ -1389,7 +1489,7 @@ func runIndex(args []string) {
 		}
 	}
 	for _, location := range locations {
-		if location.Lat != nil {
+		if location.Lat != nil && location.Lon != nil {
 			mapped++
 		}
 	}

@@ -116,6 +116,10 @@ func loadConfig(path string) config {
 		}
 		fail("%s: %v", path, err)
 	}
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		fail("%s: holds more than one YAML document; everything after the first '---' would be ignored", path)
+	}
 	if len(cfg.Derivatives.Widths) == 0 || len(cfg.Derivatives.Formats) == 0 {
 		fail("%s: derivatives need at least one width and one format", path)
 	}

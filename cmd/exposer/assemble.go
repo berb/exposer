@@ -276,6 +276,18 @@ func checkReachable(root, indexPath string) []string {
 		fail("cannot parse %s: %v", indexPath, err)
 	}
 
+	// A gear tag is one under Gear, as stage 3 decides it. Its address says
+	// nothing: tag_slugs may give it any slug, and a curated tag of its own
+	// may start "gear-".
+	gear := map[string]bool{}
+	for _, photo := range doc.Photos {
+		for _, tag := range photo.Tags {
+			if len(tag.Path) > 0 && tag.Path[0] == gearNamespace {
+				gear[tag.Slug] = true
+			}
+		}
+	}
+
 	timeline := map[string]bool{}
 	other := map[string]bool{}
 	link := regexp.MustCompile(`/photos/(?:[^"']*/)?p/([0-9a-f]{6,})/|/photos/[^"']*?/([0-9a-f]{16})/`)
@@ -291,7 +303,7 @@ func checkReachable(root, indexPath string) []string {
 		if err != nil {
 			return err
 		}
-		kind := listingKind(filepath.ToSlash(rel))
+		kind := listingKind(filepath.ToSlash(rel), gear)
 		if kind == "" {
 			return nil
 		}
@@ -333,8 +345,8 @@ func checkReachable(root, indexPath string) []string {
 
 // listingKind says whether a directory is a listing that counts towards
 // reachability, and which half of the criterion it answers. "" means it counts
-// for neither.
-func listingKind(rel string) string {
+// for neither. gear holds the slugs of the gear tags (R-15).
+func listingKind(rel string, gear map[string]bool) string {
 	parts := strings.Split(rel, "/")
 	if len(parts) < 2 || parts[0] != "photos" {
 		return ""
@@ -349,7 +361,7 @@ func listingKind(rel string) string {
 			return "other"
 		}
 	case "tags":
-		if len(parts) == 3 && !strings.HasPrefix(parts[2], "gear-") {
+		if len(parts) == 3 && !gear[parts[2]] {
 			return "other"
 		}
 	case "all", "p", "img", "gear":
