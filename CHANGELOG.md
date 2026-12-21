@@ -24,6 +24,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A place's coordinates must now be a pair inside their ranges. A file giving `lat` without `lon`, or the reverse, fails the build, instead of being counted as a mapped place and then shown on no page; so does a latitude outside -90 to 90 or a longitude outside -180 to 180, which used to fail only `exposer validate`.
 - An album file whose album has no published photographs now has its address checked like any other: an unpublished `Album|東京` declaring `slug: tokyo` beside a published `Album|Tokyo` fails the build naming both, instead of putting two albums with one address in the index.
 - When the library holds the same original twice, `_data/featured_photos.yaml` and an album's `cover:` may name either copy. Naming the copy that was not kept used to fail the build with "is not a photo in the library".
+- Publishing a library's first RAW photograph, or upgrading darktable, now re-renders only the RAW photographs instead of every JPEG as well. A library that already publishes RAW photographs re-renders its JPEGs once with this release.
 
 ## [0.3.3] - 2026-11-12
 

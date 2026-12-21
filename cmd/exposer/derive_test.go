@@ -124,7 +124,7 @@ func TestRenderKeyFollowsWhatIsStamped(t *testing.T) {
 	const hash = "0123456789ab"
 	key := func(creator, rights string) string {
 		t.Helper()
-		got, err := renderKeyFor(rightsPhoto(creator, rights), "x.jpg", hash)
+		got, err := renderKeyFor(rightsPhoto(creator, rights), "x.jpg", hash, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,12 +166,12 @@ func TestRenderKeyOfARawStillFollowsItsSidecar(t *testing.T) {
 	photo := rightsPhoto("", "")
 	photo.Source = "x.orf"
 
-	first, err := renderKeyFor(photo, raw, "0123456789ab")
+	first, err := renderKeyFor(photo, raw, "0123456789ab", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, raw+".xmp", "two")
-	second, err := renderKeyFor(photo, raw, "0123456789ab")
+	second, err := renderKeyFor(photo, raw, "0123456789ab", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,9 +181,46 @@ func TestRenderKeyOfARawStillFollowsItsSidecar(t *testing.T) {
 	if err := os.Remove(raw + ".xmp"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := renderKeyFor(photo, raw, "0123456789ab"); err == nil {
+	if _, err := renderKeyFor(photo, raw, "0123456789ab", ""); err == nil {
 		t.Error("a RAW without a sidecar has no development to key on, and must say so")
 	}
+}
+
+func TestDarktableKeysOnlyTheRAWs(t *testing.T) {
+	// F-2, F-4: darktable develops RAWs and nothing else. Its version in the
+	// shared hash re-rendered every JPEG in the library the day a first RAW
+	// arrived, and again with each darktable upgrade.
+	library := t.TempDir()
+	raw := filepath.Join(library, "x.orf")
+	write(t, raw, "raw")
+	write(t, raw+".xmp", "edit")
+	rawPhoto := rightsPhoto("", "")
+	rawPhoto.Source = "x.orf"
+	jpeg := rightsPhoto("A. Photographer", "")
+
+	jpegKey := func(darktable string) string {
+		t.Helper()
+		key, err := renderKeyFor(jpeg, "x.jpg", "0123456789ab", darktable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	rawKey := func(darktable string) string {
+		t.Helper()
+		key, err := renderKeyFor(rawPhoto, raw, "0123456789ab", darktable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	if jpegKey("") != jpegKey("5.0.1") || jpegKey("5.0.1") != jpegKey("5.2.0") {
+		t.Error("a JPEG's cache key moves with darktable, which never touches it")
+	}
+	if rawKey("5.0.1") == rawKey("5.2.0") {
+		t.Error("a RAW's cache key ignores the darktable that develops it")
+	}
+
 }
 
 func TestDeriveRendersAgainWhenAJPEGsRightsChange(t *testing.T) {
@@ -199,7 +236,7 @@ func TestDeriveRendersAgainWhenAJPEGsRightsChange(t *testing.T) {
 	const hash = "0123456789ab"
 	before := rightsPhoto("A. Photographer", "(c) 2024")
 
-	key, err := renderKeyFor(before, filepath.Join(library, before.Source), hash)
+	key, err := renderKeyFor(before, filepath.Join(library, before.Source), hash, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,13 +253,13 @@ func TestDeriveRendersAgainWhenAJPEGsRightsChange(t *testing.T) {
 	  "hashes": {"200.jpg": "00000001", "400.jpg": "00000002", "200sq.jpg": "00000003"}
 	}`)
 
-	_, _, fresh, err := derivePhoto(before, library, cache, hash, cfg, t.TempDir())
+	_, _, fresh, err := derivePhoto(before, library, cache, hash, "", cfg, t.TempDir())
 	if err != nil || fresh {
 		t.Fatalf("an unchanged photograph should come from the cache: fresh=%v err=%v", fresh, err)
 	}
 
 	after := rightsPhoto("A. Photographer", "(c) 2025")
-	_, _, fresh, err = derivePhoto(after, library, cache, hash, cfg, t.TempDir())
+	_, _, fresh, err = derivePhoto(after, library, cache, hash, "", cfg, t.TempDir())
 	// Without ImageMagick the render itself fails, which is as good a proof as
 	// a render: what must not happen is a quiet cache hit.
 	if err == nil && !fresh {

@@ -156,14 +156,16 @@ func runDerive(args []string) {
 		"exiftool":    toolVersion("exiftool", "-ver"),
 	}
 	// F-4: darktable develops RAW originals and nothing else, so a library of
-	// JPEGs builds without it. Its version joins the cache key only when it can
-	// affect a derivative -- asking for it regardless made darktable a
-	// requirement of every library, and an upgrade of it re-render JPEGs it
-	// never touched.
-	if needsDarktable {
-		tooling["darktable"] = toolVersion("darktable-cli", "--version")
-	}
+	// JPEGs builds without it. Its version is asked for only when a RAW is
+	// published, and it keys only the RAWs' renders (renderKeyFor): in the
+	// shared hash, adding one RAW to a library or upgrading darktable
+	// re-rendered every JPEG it never touched.
 	hash := paramHash(cfg, tooling)
+	darktable := ""
+	if needsDarktable {
+		darktable = toolVersion("darktable-cli", "--version")
+		tooling["darktable"] = darktable
+	}
 	for _, tool := range sortedKeys(tooling) {
 		detail("%s %s", tool, shortVersion(tooling[tool]))
 	}
@@ -195,7 +197,7 @@ func runDerive(args []string) {
 			slot := <-sem
 			defer func() { sem <- slot }()
 
-			derivs, tone, fresh, err := derivePhoto(photo, *library, *cacheRoot, hash, cfg,
+			derivs, tone, fresh, err := derivePhoto(photo, *library, *cacheRoot, hash, darktable, cfg,
 				filepath.Join(scratch, fmt.Sprintf("w%d", slot)))
 			mu.Lock()
 			defer mu.Unlock()
@@ -251,7 +253,7 @@ func runDerive(args []string) {
 }
 
 // derivePhoto renders one photo's ladder, or reports the cached one untouched.
-func derivePhoto(photo Photo, library, cacheRoot, hash string, cfg config, scratch string) ([]derivative, string, bool, error) {
+func derivePhoto(photo Photo, library, cacheRoot, hash, darktable string, cfg config, scratch string) ([]derivative, string, bool, error) {
 	if photo.File.Width == nil || photo.File.Height == nil {
 		return nil, "", false, fmt.Errorf("no dimensions in the index")
 	}
@@ -263,7 +265,7 @@ func derivePhoto(photo Photo, library, cacheRoot, hash string, cfg config, scrat
 	squares := ladder(cfg.Derivatives.SquareWidths, shortEdge)
 
 	source := filepath.Join(library, photo.Source)
-	renderKey, err := renderKeyFor(photo, source, hash)
+	renderKey, err := renderKeyFor(photo, source, hash, darktable)
 	if err != nil {
 		return nil, "", false, err
 	}
@@ -410,13 +412,13 @@ func derivePhoto(photo Photo, library, cacheRoot, hash string, cfg config, scrat
 // the sidecar names (F-16). Leaving those out of the key kept serving the old
 // copyright line after it was corrected, under a name that a host may cache
 // forever. A photograph that stamps nothing keeps the plain key.
-func renderKeyFor(photo Photo, source, hash string) (string, error) {
+func renderKeyFor(photo Photo, source, hash, darktable string) (string, error) {
 	if isRaw(source) {
 		sidecarSum, err := hashFile(source + ".xmp")
 		if err != nil {
 			return "", fmt.Errorf("hashing sidecar: %w", err)
 		}
-		sum := sha256.Sum256([]byte(hash + sidecarSum))
+		sum := sha256.Sum256([]byte(hash + "\x00" + darktable + "\x00" + sidecarSum))
 		return hex.EncodeToString(sum[:])[:12], nil
 	}
 	creator, rights := deref(photo.Rights.Creator), deref(photo.Rights.Rights)
