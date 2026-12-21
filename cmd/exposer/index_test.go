@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -888,5 +889,42 @@ func TestATagUnderGearIsNeverCurated(t *testing.T) {
 	display = append(display, []string{"Gear Review", "Tripod"})
 	if got := curatedCount(display); got != 1 {
 		t.Errorf("curatedCount = %d, want Gear Review counted", got)
+	}
+}
+
+func TestARatingIsWholeFromRejectedToFive(t *testing.T) {
+	// R-5: darktable writes -1 for a rejected photograph, and the index keeps
+	// it apart from an unrated 0.
+	for value, want := range map[any]int{nil: 0, "-1": -1, "0": 0, "4": 4, json.Number("5"): 5} {
+		var got int
+		if message := catchFail(t, func() { got = ratingOf("x.jpg", value) }); message != "" || got != want {
+			t.Errorf("rating %v: got %d, fail() said %q; want %d", value, got, message, want)
+		}
+	}
+	for _, value := range []any{"-2", "6", "2.5"} {
+		message := catchFail(t, func() { ratingOf("x.jpg", value) })
+		if !strings.Contains(message, "x.jpg") || !strings.Contains(message, "-1 (rejected) to 5") {
+			t.Errorf("rating %v: fail() said %q, want the photograph and the range", value, message)
+		}
+	}
+}
+
+func TestTheSchemaAcceptsARejectedPhotograph(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(goldenDir, "index.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["photos"].([]any)[0].(map[string]any)["rating"] = -1
+	path := filepath.Join(t.TempDir(), "index.json")
+	data, _ = json.Marshal(doc)
+	write(t, path, string(data))
+	if message := catchFail(t, func() {
+		captured(t, quiet, func() { runValidate([]string{"--document", path}) })
+	}); message != "" {
+		t.Errorf("a rating of -1 failed the schema: %s", message)
 	}
 }

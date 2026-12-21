@@ -47,7 +47,7 @@ The library is what a photographer already has: originals developed in darktable
 
 A caption is Markdown, as the footer line is (R-18): emphasis and links reach the page, raw HTML in it does not. Where the caption is used as text rather than rendered — `alt` (D-9), a page's title when the photograph has none, an `og:description` (F-20) — it carries its words without its markup.
 
-**R-5 (MUST)** A photo is published only if it passes a configurable gate (default: rating ≥ 4). Curation happens in darktable, not in the repository.
+**R-5 (MUST)** A photo is published only if it passes a configurable gate (default: rating ≥ 4). Curation happens in darktable, not in the repository. A rating runs from −1, which darktable writes for a rejected photograph, to 5; anything else — a fraction, or a number outside that range — fails the build naming the photograph, since a gate cannot be applied to it.
 
 **R-6 (MUST)** Hierarchical tags (`Places|Harbour|Dock`) stay a hierarchy rather than being flattened to their leaves.
 

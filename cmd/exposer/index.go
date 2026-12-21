@@ -470,6 +470,20 @@ func classifyTags(hierarchical []string) (albums []string, locations [][]string,
 
 // buildDimensions: RAW files carry no File:ImageWidth; Composite:ImageSize is
 // present for both.
+// ratingOf reads R-5's rating: none is 0, darktable's rejected is -1, and
+// anything a gate cannot be applied to -- 2.5, 7 -- fails the build naming the
+// photograph rather than being truncated into a rating nobody gave it.
+func ratingOf(rel string, value any) int {
+	r := parseNumber(value)
+	if r == nil {
+		return 0
+	}
+	if *r != float64(int(*r)) || *r < -1 || *r > 5 {
+		fail("%s: rating %v is not a whole number from -1 (rejected) to 5", rel, toString(value))
+	}
+	return int(*r)
+}
+
 // curatedCount is how many display tags a photographer chose, for R-8. Every
 // tag under Gear is left out, whoever wrote it: a sidecar's own Gear|Tripod is
 // shown and listed as gear by every later stage, and gear tags are no listing
@@ -552,10 +566,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 		fail("cannot relativise %s: %v", source, err)
 	}
 
-	rating := 0
-	if r := parseNumber(lookup(sidecar, "XMP:Rating")); r != nil {
-		rating = int(*r)
-	}
+	rating := ratingOf(rel, lookup(sidecar, "XMP:Rating"))
 	albums, locations, display := classifyTags(asStrings(lookup(sidecar, "XMP:HierarchicalSubject")))
 	curated := curatedCount(display)
 	// R-15: the camera and lens are already in the metadata contract (R-4);

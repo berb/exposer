@@ -4,6 +4,10 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- A photograph rejected in darktable keeps its rating of -1 in `index.json`, and `exposer validate` accepts it; it used to fail validation. A rating that is not a whole number from -1 to 5 now fails the build, naming the photograph.
+
 ### Fixed
 
 - The configuration `exposer init` writes now describes addresses as they are made since 0.3.2: "Allgäu" is `allgaeu`, not `allgau`. Its `tag_slugs` example also names a tag that can have a page — a tag of one level, such as `Москва`, never gets one, so a build with the old example copied in failed.
