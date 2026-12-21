@@ -718,3 +718,87 @@ func TestAltTextIsNeverEmpty(t *testing.T) {
 		}
 	}
 }
+
+// describe writes one file under _data/<kind>/ and returns the library.
+func describe(t *testing.T, library, kind, name, content string) {
+	t.Helper()
+	dir := filepath.Join(library, libraryData, kind)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, name), content)
+}
+
+func TestAlbumAndPlaceFilesAreReadStrictly(t *testing.T) {
+	// A misspelt key used to be dropped: "unlsited: true" published the album
+	// in every index it meant to stay out of.
+	harbour := []Photo{publishedWithAlbums("a1", "Harbour")}
+	cases := []struct{ name, file, want string }{
+		{"misspelt key", "tag: Album|Harbour\nunlsited: true\n", "unlsited"},
+		{"another namespace", "tag: Location|Harbour\n", "Album|<name>"},
+		{"no name", "tag: \"Album|\"\n", "Album|<name>"},
+		{"two documents", "tag: Album|Harbour\n---\nunlisted: true\n", "more than one YAML document"},
+	}
+	for _, c := range cases {
+		library := t.TempDir()
+		describe(t, library, "albums", "harbour.yaml", c.file)
+		message := catchFail(t, func() { loadAlbums(library, harbour) })
+		if !strings.Contains(message, "harbour.yaml") || !strings.Contains(message, c.want) {
+			t.Errorf("%s: failed with %q, want the file and %q named", c.name, message, c.want)
+		}
+	}
+
+	bergen := []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}}
+	library := t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\nlatt: 60.39\n")
+	message := catchFail(t, func() { loadLocations(library, bergen) })
+	if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, "latt") {
+		t.Errorf("failed with %q, want the file and the misspelt key named", message)
+	}
+}
+
+func TestADescribedTagIsReadAsASidecarsIs(t *testing.T) {
+	// A sidecar's tag is trimmed segment by segment, so the file's must be,
+	// or "Album| Harbour" describes an album no photograph is in.
+	library := t.TempDir()
+	describe(t, library, "albums", "harbour.yaml", "tag: \"Album| Harbour \"\ntitle: The harbour\n")
+	var albums []Album
+	if message := catchFail(t, func() {
+		albums = loadAlbums(library, []Photo{publishedWithAlbums("a1", "Harbour")})
+	}); message != "" {
+		t.Fatalf("failed with %q", message)
+	}
+	if len(albums) != 1 || albums[0].Title != "The harbour" {
+		t.Errorf("albums = %+v, want Harbour titled from its file", albums)
+	}
+}
+
+func TestTwoFilesDescribingOneNameFailTheBuild(t *testing.T) {
+	// The second file used to replace the first without a word.
+	library := t.TempDir()
+	describe(t, library, "albums", "harbour.yaml", "tag: Album|Harbour\n")
+	describe(t, library, "albums", "harbour-again.yaml", "tag: Album|Harbour\nunlisted: true\n")
+	message := catchFail(t, func() { loadAlbums(library, []Photo{publishedWithAlbums("a1", "Harbour")}) })
+	if !strings.Contains(message, "harbour.yaml") || !strings.Contains(message, "harbour-again.yaml") {
+		t.Errorf("failed with %q, want both files named", message)
+	}
+
+	library = t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\n")
+	describe(t, library, "locations", "bergen.yaml", "tag: Location|Norway|Bergen\n")
+	message = catchFail(t, func() {
+		loadLocations(library, []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}})
+	})
+	if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, "bergen.yaml and") {
+		t.Errorf("failed with %q, want both files named", message)
+	}
+}
+
+func TestConfigurationIsOneDocument(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "exposer.yaml")
+	write(t, path, "title: A Library\n---\nbase_url: https://example.org/\n")
+	message := catchFail(t, func() { loadConfig(path) })
+	if !strings.Contains(message, "more than one YAML document") {
+		t.Errorf("failed with %q, want the second document named", message)
+	}
+}

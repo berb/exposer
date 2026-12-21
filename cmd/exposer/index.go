@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -830,6 +831,39 @@ func readYAMLDir(dir string, into func(path string, data []byte)) {
 	}
 }
 
+// decodeStrict reads one YAML document into out. A key the struct does not
+// know fails the build, as it does in the configuration: "unlsited: true" in an
+// album file would otherwise publish in every index the album meant to stay
+// out of. So does a second document, whose settings would be dropped unread.
+func decodeStrict(path string, data []byte, out any) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		fail("%s: %v", path, err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		fail("%s: holds more than one YAML document; everything after the first '---' would be ignored", path)
+	}
+}
+
+// declaredTag reads the tag an album or location file describes, normalised as
+// a sidecar's tag is -- segments trimmed, empty ones dropped -- so that the file
+// and the photographs name the same thing the same way. It returns the
+// segments below the namespace.
+func declaredTag(path, tag, namespace, shape string) []string {
+	var parts []string
+	for _, part := range strings.Split(tag, "|") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			parts = append(parts, trimmed)
+		}
+	}
+	if len(parts) < 2 || parts[0] != namespace {
+		fail("%s: 'tag' must look like '%s', not %q", path, shape, tag)
+	}
+	return parts[1:]
+}
+
 func loadAlbums(library string, photos []Photo) []Album {
 	byTag := map[string][]*Photo{}
 	for i := range photos {
@@ -842,15 +876,13 @@ func loadAlbums(library string, photos []Photo) []Album {
 	declaredFile := map[string]string{}
 	readYAMLDir(filepath.Join(library, libraryData, "albums"), func(path string, data []byte) {
 		var meta albumMeta
-		if err := yaml.Unmarshal(data, &meta); err != nil {
-			fail("%s: %v", path, err)
+		decodeStrict(path, data, &meta)
+		name := strings.Join(declaredTag(path, meta.Tag, albumNamespace, "Album|<name>"), "|")
+		if previous, twice := declaredFile[name]; twice {
+			fail("%s and %s both describe %q", previous, path, albumNamespace+"|"+name)
 		}
-		parts := strings.SplitN(meta.Tag, "|", 2)
-		if len(parts) != 2 {
-			fail("%s: 'tag' must look like 'Album|<name>'", path)
-		}
-		declared[parts[1]] = meta
-		declaredFile[parts[1]] = path
+		declared[name] = meta
+		declaredFile[name] = path
 	})
 
 	var unknown []string
@@ -1034,18 +1066,14 @@ func loadLocations(library string, photos []Photo) []Location {
 	declaredFile := map[string]string{}
 	readYAMLDir(filepath.Join(library, libraryData, "locations"), func(path string, data []byte) {
 		var meta locationMeta
-		if err := yaml.Unmarshal(data, &meta); err != nil {
-			fail("%s: %v", path, err)
+		decodeStrict(path, data, &meta)
+		place := declaredTag(path, meta.Tag, locationNamespace, "Location|<place>")
+		key := strings.Join(place, "\x00")
+		if previous, twice := declaredFile[key]; twice {
+			fail("%s and %s both describe %q", previous, path, locationNamespace+"|"+strings.Join(place, "|"))
 		}
-		parts := strings.Split(meta.Tag, "|")
-		if len(parts) < 2 || parts[0] != locationNamespace {
-			fail("%s: 'tag' must look like 'Location|<place>'", path)
-		}
-		for i := range parts {
-			parts[i] = strings.TrimSpace(parts[i])
-		}
-		declared[strings.Join(parts[1:], "\x00")] = meta
-		declaredFile[strings.Join(parts[1:], "\x00")] = path
+		declared[key] = meta
+		declaredFile[key] = path
 	})
 
 	var unknown []string
