@@ -4,6 +4,15 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- A photograph rejected in darktable keeps its rating of -1 in `index.json`, and `exposer validate` accepts it; it used to fail validation. A rating that is not a whole number from -1 to 5 now fails the build, naming the photograph.
+- The derivative settings in `_data/exposer.yaml` are checked when the configuration is read. `formats` must include `jpeg`: a site without JPEGs used to fail deep inside Hugo. An unknown format, a size listed twice, a size below 1 or an empty `square_widths` also fails, naming the setting; an empty `square_widths` used to render each photograph's whole short side as its tile.
+- Front matter of a page under `_data/pages/` may hold only `title`, `menu` and `weight`. Any other key, such as a misspelt `menue: true`, fails the build naming it, instead of quietly leaving the page out of the menu. Descriptions under `_data/gear/` and `_data/tags/` still accept any key.
+- A place's file under `_data/locations/` must be named for the place's address, as an album's file already is: `Location|Norway|Bergen` is described in `norway-bergen.yaml`, or in the file named for the `slug:` it declares. A misnamed file used to work and now fails the build, naming the file it should be — rename it to build again.
+- An unlisted album is no longer named on its photographs' own pages, and its page and the photo pages inside it tell search engines not to index them. It was already left out of indexes, feeds and the sitemap, but each of its photographs linked to it.
+- Photographs are published upright. A camera that saves a portrait unrotated, with a note in its EXIF data saying how to turn it, used to be published on its side; `index.json` now also records such a photograph's width and height as it is shown. Every image is also converted to sRGB, so an original in Adobe RGB or Display P3 no longer looks dull. **Every derivative is rendered again once, so every image address changes and a deploy uploads all images again.**
+
 ### Fixed
 
 - The configuration `exposer init` writes now describes addresses as they are made since 0.3.2: "Allgäu" is `allgaeu`, not `allgau`. Its `tag_slugs` example also names a tag that can have a page — a tag of one level, such as `Москва`, never gets one, so a build with the old example copied in failed.

@@ -82,13 +82,52 @@ func TestUnlistedAlbumIsReachableButNotAdvertised(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(site, "photos/albums/private-set/index.html")); err != nil {
 		t.Fatalf("the unlisted album has no page: %v", err)
 	}
-	// ...and nothing links to it.
-	for _, page := range []string{"index.html", "photos/albums/index.html", "sitemap.xml", "index.xml"} {
+	// ...and nothing links to it -- not even its own photographs' pages (R-14).
+	for _, page := range []string{"index.html", "photos/albums/index.html", "sitemap.xml", "index.xml",
+		"photos/p/b1f943e3a9f94343/index.html", "photos/p/b8274fcf7dd01d14/index.html"} {
 		body := readFile(t, filepath.Join(site, page))
 		if strings.Contains(body, "albums/private-set/") {
 			t.Errorf("%s links to the unlisted album", page)
 		}
 	}
+
+	// A search engine that finds the address anyway leaves the album out, and
+	// the photographs scoped to it.
+	const noindex = `<meta name="robots" content="noindex">`
+	for _, page := range []string{"photos/albums/private-set/index.html",
+		"photos/albums/private-set/b1f943e3a9f94343/index.html"} {
+		if !strings.Contains(readFile(t, filepath.Join(site, page)), noindex) {
+			t.Errorf("%s is not marked noindex", page)
+		}
+	}
+	// A listed album is not, and its photographs still name it.
+	if strings.Contains(readFile(t, filepath.Join(site, "photos/albums/harbour/index.html")), noindex) {
+		t.Error("a listed album is marked noindex")
+	}
+	named := 0
+	for _, entry := range readDirNames(t, filepath.Join(site, "photos/p")) {
+		if strings.Contains(readFile(t, filepath.Join(site, "photos/p", entry, "index.html")), "albums/harbour/") {
+			named++
+		}
+	}
+	if named == 0 {
+		t.Error("no photograph's page names the listed album it is in")
+	}
+}
+
+func readDirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
 }
 
 func TestBuildIsByteIdentical(t *testing.T) {

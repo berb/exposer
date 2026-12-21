@@ -525,3 +525,31 @@ func TestConfigRefusesKeysItDoesNotKnow(t *testing.T) {
 		t.Errorf("an empty configuration failed: %s", message)
 	}
 }
+
+func TestConfigChecksTheDerivativeLadder(t *testing.T) {
+	// R-18: a site without JPEGs failed inside Hugo, and an empty
+	// square_widths rendered each photograph's whole short edge as a tile.
+	cases := []struct{ name, derivatives, want string }{
+		{"AVIF alone", "formats: [avif]", "must include jpeg"},
+		{"unknown format", "formats: [jpeg, webp]", `unknown format "webp"`},
+		{"format twice", "formats: [jpeg, jpeg]", `names "jpeg" twice`},
+		{"no widths", "widths: []", "derivatives.widths needs at least one size"},
+		{"no squares", "square_widths: []", "derivatives.square_widths needs at least one size"},
+		{"zero width", "widths: [0, 400]", "0 is not a size"},
+		{"negative square", "square_widths: [-200]", "-200 is not a size"},
+		{"width twice", "widths: [400, 400]", "names 400 twice"},
+	}
+	for _, c := range cases {
+		path := filepath.Join(t.TempDir(), configFileName)
+		write(t, path, "derivatives:\n  "+c.derivatives+"\n")
+		if message := catchFail(t, func() { loadConfig(path) }); !strings.Contains(message, c.want) {
+			t.Errorf("%s: failed with %q, want %q", c.name, message, c.want)
+		}
+	}
+
+	path := filepath.Join(t.TempDir(), configFileName)
+	write(t, path, "derivatives:\n  formats: [jpeg]\n  widths: [800]\n  square_widths: [200]\n")
+	if message := catchFail(t, func() { loadConfig(path) }); message != "" {
+		t.Errorf("a JPEG-only ladder failed with %q", message)
+	}
+}

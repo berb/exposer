@@ -31,7 +31,7 @@
         "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "source": { "type": "string" },
         "published": { "type": "boolean" },
-        "rating": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "rating": { "type": "integer", "minimum": -1, "maximum": 5 },
         "label": { "type": ["string", "null"] },
         "captured_at": {
           "type": ["string", "null"],

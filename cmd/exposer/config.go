@@ -120,8 +120,44 @@ func loadConfig(path string) config {
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
 		fail("%s: holds more than one YAML document; everything after the first '---' would be ignored", path)
 	}
-	if len(cfg.Derivatives.Widths) == 0 || len(cfg.Derivatives.Formats) == 0 {
-		fail("%s: derivatives need at least one width and one format", path)
-	}
+	checkDerivatives(path, cfg.Derivatives)
 	return cfg
+}
+
+// checkDerivatives holds R-18's ladder to what the rest of the build assumes.
+// Every page falls back to a JPEG and every link preview is one, so a site
+// without them failed inside Hugo; an empty square_widths rendered each
+// photograph's whole short edge as its tile.
+func checkDerivatives(path string, d derivativeConfig) {
+	seen := map[string]bool{}
+	for _, format := range d.Formats {
+		if _, known := formatExt[format]; !known {
+			fail("%s: derivatives.formats: unknown format %q; use jpeg, and avif if wanted", path, format)
+		}
+		if seen[format] {
+			fail("%s: derivatives.formats names %q twice", path, format)
+		}
+		seen[format] = true
+	}
+	if !seen["jpeg"] {
+		fail("%s: derivatives.formats must include jpeg, which every page falls back to and every link preview shows", path)
+	}
+	for _, ladder := range []struct {
+		key   string
+		sizes []int
+	}{{"widths", d.Widths}, {"square_widths", d.SquareWidths}} {
+		if len(ladder.sizes) == 0 {
+			fail("%s: derivatives.%s needs at least one size", path, ladder.key)
+		}
+		sizes := map[int]bool{}
+		for _, size := range ladder.sizes {
+			if size < 1 {
+				fail("%s: derivatives.%s: %d is not a size; every size is at least 1", path, ladder.key, size)
+			}
+			if sizes[size] {
+				fail("%s: derivatives.%s names %d twice", path, ladder.key, size)
+			}
+			sizes[size] = true
+		}
+	}
 }

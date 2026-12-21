@@ -37,7 +37,7 @@ derivatives:
   # rather than the photograph's own shape.
   square_widths: [200, 400]
   # Both formats are generated; the page offers AVIF first and JPEG as the
-  # fallback.
+  # fallback. jpeg is required: link previews and older browsers need it.
   formats: ["jpeg", "avif"]
   jpeg_quality: 82
   avif_quality: 50

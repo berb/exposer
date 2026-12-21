@@ -21,6 +21,11 @@
 {{- $mono := partial "hashed.html" (resources.Get "fonts/ibm-plex-mono-latin.woff2") }}
 <link rel="preload" href="{{ $sans.RelPermalink }}" as="font" type="font/woff2" crossorigin>
 <link rel="canonical" href="{{ $canonical }}">
+{{- /* F-18: an unlisted album and the photographs scoped to it are reachable
+     by URL, and a search engine that finds the URL leaves them out. */}}
+{{- if .Params.noindex }}
+<meta name="robots" content="noindex">
+{{- end }}
 {{- /* F-25: a reader on a scoped page is most likely to ask for a neighbour
      next, so the browser may fetch those documents while it is idle. The
      document only -- 7 KB gzipped, against 134 KB for one photograph, which

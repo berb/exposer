@@ -470,6 +470,20 @@ func classifyTags(hierarchical []string) (albums []string, locations [][]string,
 
 // buildDimensions: RAW files carry no File:ImageWidth; Composite:ImageSize is
 // present for both.
+// ratingOf reads R-5's rating: none is 0, darktable's rejected is -1, and
+// anything a gate cannot be applied to -- 2.5, 7 -- fails the build naming the
+// photograph rather than being truncated into a rating nobody gave it.
+func ratingOf(rel string, value any) int {
+	r := parseNumber(value)
+	if r == nil {
+		return 0
+	}
+	if *r != float64(int(*r)) || *r < -1 || *r > 5 {
+		fail("%s: rating %v is not a whole number from -1 (rejected) to 5", rel, toString(value))
+	}
+	return int(*r)
+}
+
 // curatedCount is how many display tags a photographer chose, for R-8. Every
 // tag under Gear is left out, whoever wrote it: a sidecar's own Gear|Tripod is
 // shown and listed as gear by every later stage, and gear tags are no listing
@@ -517,6 +531,16 @@ func withGearTags(display [][]string, values ...gearKind) [][]string {
 	return display
 }
 
+// turnedOnItsSide reports an EXIF Orientation of 5 to 8, which exiftool
+// prints as a turn of 90 or 270 degrees. The sensor's width and height are
+// then the photograph's height and width, and the index records the
+// photograph as it is shown: derive turns it upright (F-4), and so does
+// darktable for a RAW.
+func turnedOnItsSide(image map[string]any) bool {
+	orientation := toString(lookup(image, "EXIF:Orientation"))
+	return strings.Contains(orientation, "90") || strings.Contains(orientation, "270")
+}
+
 func buildDimensions(image map[string]any) (*int, *int) {
 	if size := toString(lookup(image, "Composite:ImageSize")); size != "" {
 		parts := strings.FieldsFunc(size, func(r rune) bool { return r == 'x' || r == ' ' })
@@ -552,10 +576,7 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 		fail("cannot relativise %s: %v", source, err)
 	}
 
-	rating := 0
-	if r := parseNumber(lookup(sidecar, "XMP:Rating")); r != nil {
-		rating = int(*r)
-	}
+	rating := ratingOf(rel, lookup(sidecar, "XMP:Rating"))
 	albums, locations, display := classifyTags(asStrings(lookup(sidecar, "XMP:HierarchicalSubject")))
 	curated := curatedCount(display)
 	// R-15: the camera and lens are already in the metadata contract (R-4);
@@ -590,6 +611,9 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 	}
 
 	width, height := buildDimensions(image)
+	if turnedOnItsSide(image) && width != nil && height != nil {
+		width, height = height, width
+	}
 	title := pick(lookup(sidecar, "XMP:Title"))
 	caption := pick(lookup(sidecar, "XMP:Description"))
 	// D-9 wants non-empty alt text; the id is the last resort when the library
@@ -1154,6 +1178,13 @@ func loadLocations(library string, photos []Photo) []Location {
 				continue
 			}
 			checkSlug("location", strings.Join(node, "|"), slug, nil)
+		}
+		// R-10 names a place's file for its slug, as R-3 names an album's.
+		if file, has := declaredFile[key]; has {
+			if base := filepath.Base(file); base != slug+".yaml" {
+				fail("%s: a place's file is named for its slug, so %q belongs in %s.yaml",
+					file, locationNamespace+"|"+strings.Join(node, "|"), slug)
+			}
 		}
 		if previous, clash := seenSlugs[slug]; clash {
 			fail("location slug '%s' is claimed by both %s and %s",

@@ -60,6 +60,9 @@ type placeRef struct {
 type albumRef struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
+	// Unlisted keeps F-18's album off a photograph's own page: the reference
+	// stays, since the album's grid is built from it.
+	Unlisted bool `json:"unlisted"`
 }
 
 type page struct {
@@ -97,9 +100,9 @@ func runContent(args []string) {
 		fail("cannot parse %s: %v", *manifestPath, err)
 	}
 
-	albumTitles := map[string]string{}
+	albumsBySlug := map[string]albumRef{}
 	for _, album := range doc.Albums {
-		albumTitles[album.Slug] = album.Title
+		albumsBySlug[album.Slug] = albumRef{Slug: album.Slug, Title: album.Title, Unlisted: album.Unlisted}
 	}
 	placeTitles := map[string]string{}
 	for _, loc := range doc.Locations {
@@ -117,7 +120,7 @@ func runContent(args []string) {
 			fail("no derivatives for %s — is the manifest stale?", photo.Source)
 		}
 		published = append(published, photo)
-		photos[photo.ID] = toRenderPhoto(photo, derivs, manifest.Tones[photo.ID], albumTitles, placeTitles)
+		photos[photo.ID] = toRenderPhoto(photo, derivs, manifest.Tones[photo.ID], albumsBySlug, placeTitles)
 	}
 	sort.Slice(published, func(i, j int) bool {
 		if a, b := deref(published[i].CapturedAt), deref(published[j].CapturedAt); a != b {
@@ -149,7 +152,7 @@ func runContent(args []string) {
 		len(photos), len(pages), len(standalone), shown(*out))
 }
 
-func toRenderPhoto(photo Photo, derivs []derivative, tone string, albumTitles, placeTitles map[string]string) renderPhoto {
+func toRenderPhoto(photo Photo, derivs []derivative, tone string, albums map[string]albumRef, placeTitles map[string]string) renderPhoto {
 	sort.Slice(derivs, func(i, j int) bool {
 		if derivs[i].Format != derivs[j].Format {
 			return derivs[i].Format < derivs[j].Format
@@ -177,7 +180,7 @@ func toRenderPhoto(photo Photo, derivs []derivative, tone string, albumTitles, p
 		Year:  safeSlice(captured, 0, 4),
 		Month: safeSlice(captured, 5, 7),
 		Width: width, Height: height,
-		Tags: tagRefs(photo.Tags), Albums: albumRefs(photo.Albums, albumTitles), Locations: placeRefs(photo.Locations, placeTitles),
+		Tags: tagRefs(photo.Tags), Albums: albumRefs(photo.Albums, albums), Locations: placeRefs(photo.Locations, placeTitles),
 		Camera: photo.Camera, Exposure: photo.Exposure, Rights: photo.Rights,
 		Derivatives: derivs,
 	}
@@ -217,14 +220,14 @@ func step(prefix string, ids []string, i int) string {
 	return ""
 }
 
-func albumRefs(slugs []string, titles map[string]string) []albumRef {
+func albumRefs(slugs []string, albums map[string]albumRef) []albumRef {
 	refs := make([]albumRef, 0, len(slugs))
 	for _, slug := range slugs {
-		title := titles[slug]
-		if title == "" {
-			title = slug
+		ref, known := albums[slug]
+		if !known || ref.Title == "" {
+			ref = albumRef{Slug: slug, Title: slug, Unlisted: ref.Unlisted}
 		}
-		refs = append(refs, albumRef{Slug: slug, Title: title})
+		refs = append(refs, ref)
 	}
 	return refs
 }
@@ -329,7 +332,9 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 
 	// Every listing behaves the same way: a section page, plus one scoped page
 	// per photograph carrying that listing's context and neighbours.
-	scoped := func(base []string, contextTitle string, ids []string) {
+	// noindex asks search engines to leave a page out (F-18): an unlisted
+	// album, and the photographs scoped to it, are reachable by URL alone.
+	scoped := func(base []string, contextTitle string, ids []string, noindex bool) {
 		prefix := strings.Join(base, "/")
 		for i, id := range ids {
 			add(page{
@@ -350,6 +355,7 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 					"nextId":    at(ids, i+1),
 					"canonical": fmt.Sprintf("photos/p/%s/", id),
 					"sitemap":   false,
+					"noindex":   noindex,
 				},
 			})
 		}
@@ -367,12 +373,12 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 			title: album.Title, date: deref(album.Date), layout: "album",
 			params: map[string]any{
 				"ids": ids, "intro": deref(album.Intro), "slug": album.Slug,
-				"unlisted": album.Unlisted, "cover": cover(album),
+				"unlisted": album.Unlisted, "noindex": album.Unlisted, "cover": cover(album),
 				"years":     albumYears(album),
 				"scopeBase": strings.Join(base, "/"),
 			},
 		})
-		scoped(base, album.Title, ids)
+		scoped(base, album.Title, ids, album.Unlisted)
 
 		// F-18: still built and still reachable by URL, just not advertised.
 		if album.Unlisted {
@@ -406,7 +412,7 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 		// grants no reachability, but it is still a listing a reader pages
 		// through -- so it carries scoped pages like any other tag (F-11a).
 		params["scopeBase"] = strings.Join(base, "/")
-		scoped(base, tagTitles[slug], byTag[slug])
+		scoped(base, tagTitles[slug], byTag[slug], false)
 		add(page{
 			path:  filepath.Join(append(append([]string{}, base...), "_index.md")...),
 			title: tagTitles[slug], layout: "listing", params: params,
@@ -437,7 +443,7 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 			path:  filepath.Join(append(append([]string{}, base...), "_index.md")...),
 			title: title, layout: "listing", params: params,
 		})
-		scoped(base, title, rolled[slug])
+		scoped(base, title, rolled[slug], false)
 	}
 
 	// F-10's timeline as one page: every published photograph, newest first,
@@ -542,7 +548,7 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 				"scopeBase": strings.Join(base, "/"),
 			},
 		})
-		scoped(base, year, byYear[year])
+		scoped(base, year, byYear[year], false)
 	}
 	for _, key := range sortedMapKeys(byMonth) {
 		year, month, _ := strings.Cut(key, "/")
@@ -556,7 +562,7 @@ func buildPages(doc Document, published []Photo, photos map[string]renderPhoto, 
 				"scopeBase": strings.Join(base, "/"),
 			},
 		})
-		scoped(base, title, byMonth[key])
+		scoped(base, title, byMonth[key], false)
 	}
 
 	for _, photo := range published {
@@ -860,12 +866,18 @@ func splitFrontMatter(raw string) (head, body string) {
 // readFrontMatter decodes front matter into out, failing the build on YAML that
 // does not parse: a page whose title, menu entry and weight silently vanish,
 // with the YAML printed on the page instead, is a worse outcome than a stop.
+// Into a struct it is strict, as the configuration is (R-18): "menue: true"
+// would otherwise leave the page out of the menu without a word. A
+// description's front matter is decoded into nothing in particular, and any
+// key may stand there.
 func readFrontMatter(path, head string, out any) {
 	if strings.TrimSpace(head) == "" {
 		return
 	}
-	if err := yaml.Unmarshal([]byte(head), out); err != nil {
-		fail("%s: front matter is not valid YAML: %v", path, err)
+	decoder := yaml.NewDecoder(strings.NewReader(head))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(out); err != nil {
+		fail("%s: front matter: %v", path, err)
 	}
 }
 

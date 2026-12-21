@@ -28,7 +28,9 @@
     </p>
     {{ end }}
 
-    {{ with .albums }}
+    {{/* R-14, F-18: an unlisted album is reachable by its URL alone, so no
+         photograph's page names it. */}}
+    {{ with where .albums "unlisted" false }}
     <p class="meta">In {{ range $i, $a := . }}{{ if $i }} · {{ end }}<a href="{{ (printf "photos/albums/%s/" $a.slug) | relURL }}">{{ $a.title }}</a>{{ end }}</p>
     {{ end }}
     {{ with .tags }}

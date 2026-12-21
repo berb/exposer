@@ -47,7 +47,7 @@ The library is what a photographer already has: originals developed in darktable
 
 A caption is Markdown, as the footer line is (R-18): emphasis and links reach the page, raw HTML in it does not. Where the caption is used as text rather than rendered — `alt` (D-9), a page's title when the photograph has none, an `og:description` (F-20) — it carries its words without its markup.
 
-**R-5 (MUST)** A photo is published only if it passes a configurable gate (default: rating ≥ 4). Curation happens in darktable, not in the repository.
+**R-5 (MUST)** A photo is published only if it passes a configurable gate (default: rating ≥ 4). Curation happens in darktable, not in the repository. A rating runs from −1, which darktable writes for a rejected photograph, to 5; anything else — a fraction, or a number outside that range — fails the build naming the photograph, since a gate cannot be applied to it.
 
 **R-6 (MUST)** Hierarchical tags (`Places|Harbour|Dock`) stay a hierarchy rather than being flattened to their leaves.
 
@@ -59,18 +59,18 @@ Not violations: a missing title or caption (D-9 decides the `alt` text), and a p
 
 **R-9 (MUST)** Directory structure carries no meaning; everything the build needs is metadata. The one exception is `<library>/_data/`, which describes the site rather than a photograph: `albums/` (R-3), `locations/` (R-10), `pages/` (R-13), `featured_photos.yaml` (R-16), `gear/` (R-17), `exposer.yaml` (R-18) and `tags/` (R-19). It holds no originals and is read-only like the rest (R-1).
 
-**R-10 (MUST)** Locations are a tag namespace, like albums: `Location|Germany|Ulm`, never coordinates on the photo. Each node may be described in `<library>/_data/locations/<slug>.yaml`, the slug taken from the path below the namespace (`germany-ulm.yaml`) unless the file declares a `slug:` of its own (R-20), with a title, a description and one `lat`/`lon` pair for the place as a whole — the only coordinates the site ever uses.
+**R-10 (MUST)** Locations are a tag namespace, like albums: `Location|Germany|Ulm`, never coordinates on the photo. Each node may be described in `<library>/_data/locations/<slug>.yaml`, the slug taken from the path below the namespace (`germany-ulm.yaml`) unless the file declares a `slug:` of its own (R-20), with a title, a description and one `lat`/`lon` pair for the place as a whole — the only coordinates the site ever uses. As for an album (R-3), a file named anything else fails the build, naming the file it should be.
 
 **R-11 (MUST)** Coordinates from originals and sidecars are never read into the index and never written to a derivative. A private place is one described without `lat`/`lon`, so there is no per-photo location to leak.
 
 **R-12 (MUST)** The same original imported twice is one photograph. Byte-identical originals share an id (§11 Q7), so the build keeps the lexicographically first path, whatever the scan order (F-3). If their sidecars disagree about curation — rating, tags, title, caption, album, location — the build fails naming both paths rather than picking a winner.
 
-**R-13 (SHOULD)** Standalone pages — an imprint, an about page — may live at `<library>/_data/pages/*.md`: Markdown with optional YAML front matter for the title. They are site content, and live in the library because the library is what the site is derived from.
+**R-13 (SHOULD)** Standalone pages — an imprint, an about page — may live at `<library>/_data/pages/*.md`: Markdown with optional YAML front matter for the title, and for `menu` and `weight` (F-21); any other key fails the build, naming it, as in the configuration (R-18). They are site content, and live in the library because the library is what the site is derived from.
 
 **R-14 (MUST)** A photograph may belong to any number of albums. It then:
 
 - appears in each album's grid, with a scoped page (F-11a) beneath each;
-- names every album on its own page (F-11);
+- names every listed album on its own page (F-11) — an unlisted one (F-18) is never named there;
 - carries a different plate number in each (D-6), since the number is a position, not an identity;
 - stays visible through a listed album when it is also in an unlisted one (F-18): unlisting withdraws an album, never a photograph.
 
@@ -84,7 +84,7 @@ Gear tags are **derived, not curated**, so they do not count as a way to reach a
 
 **R-17 (SHOULD)** Gear may be described in `<library>/_data/gear/<name>.md`, where `<name>` is the equipment's slugified name — `dmc-g6.md` for `Gear|Camera|DMC-G6`. Markdown, optional per item. A file naming no gear in the library fails the build: a description nobody can see is worse than none.
 
-**R-18 (SHOULD)** The generator's configuration lives in the library at `<library>/_data/exposer.yaml`: base URL, title, subtitle, footer line and imprint, the publication gate (R-5), the derivative ladder (F-5) and `tag_slugs:`, the addresses of tags whose names cannot produce one (R-20). A key it does not know fails the build, naming the key — and a renamed setting its new name — rather than being ignored. Without one the build uses defaults; `--config` overrides it, so one library can be published twice with different settings. `exposer init <library>` writes a commented file holding exactly the defaults, and never replaces an existing one — the only file exposer ever writes into a library.
+**R-18 (SHOULD)** The generator's configuration lives in the library at `<library>/_data/exposer.yaml`: base URL, title, subtitle, footer line and imprint, the publication gate (R-5), the derivative ladder (F-5) and `tag_slugs:`, the addresses of tags whose names cannot produce one (R-20). A key it does not know fails the build, naming the key — and a renamed setting its new name — rather than being ignored. The derivative ladder is checked as it is read: `formats` holds `jpeg`, which every page falls back to and every link preview shows, and optionally `avif`, each once; `widths` and `square_widths` each hold at least one size, every size at least 1 and none twice. Anything else fails the build naming the setting. Without one the build uses defaults; `--config` overrides it, so one library can be published twice with different settings. `exposer init <library>` writes a commented file holding exactly the defaults, and never replaces an existing one — the only file exposer ever writes into a library.
 
 **R-19 (SHOULD)** Tags may be described in `<library>/_data/tags/<slug>.md`, `<slug>` being the tag's own URL slug (R-20) — `category-architecture.md` for `Category|Architecture`. Markdown, optional per tag, shown on the tag's listing (F-8) and on the tag index (F-26). Gear uses R-17 instead. As with R-17, a file naming no tag fails the build, whether or not anything renders it.
 
@@ -102,7 +102,7 @@ Gear tags are **derived, not curated**, so they do not count as a way to reach a
 
 **F-3 (MUST)** The build is deterministic: the same library and configuration yield byte-identical output, timestamps aside.
 
-**F-4 (SHOULD)** RAW originals are developed with `darktable-cli original.raw original.raw.xmp out.jpg`, reproducing the darktable edit headlessly. Pre-exported JPEGs remain a supported alternative. Pixel dimensions come from `Composite:ImageSize`, which RAW and JPEG both provide, and are mandatory: D-7 needs them to reserve layout.
+**F-4 (SHOULD)** RAW originals are developed with `darktable-cli original.raw original.raw.xmp out.jpg`, reproducing the darktable edit headlessly. Pre-exported JPEGs remain a supported alternative. Pixel dimensions come from `Composite:ImageSize`, which RAW and JPEG both provide, and are mandatory: D-7 needs them to reserve layout. They are the photograph's as it is shown: an EXIF `Orientation` of a quarter turn swaps them, and every derivative is turned upright before it is scaled. Every derivative is also converted into sRGB from the original's embedded colour profile, since F-16 strips the profile and a browser reads an untagged image as sRGB; an original without a profile is taken to be sRGB.
 
 **F-5 (MUST)** Each photo gets derivatives at several widths for `srcset` (default 200 / 400 / 800 / 1200 / 1600 / 2400 px long edge — 1200 because a phone at two or three times its CSS width needs about 1000–1100 px, which would otherwise take 1600 — configurable under R-18), and square (1:1) derivatives centre-cropped from it. Squares serve every place that needs a uniform tile and never appear in a photo's own `srcset`. A photo page's `sizes` states the width the layout will actually draw — the column, or the height cap times the photo's aspect ratio, whichever is smaller — since a browser chooses a file from that hint before layout. A square is bounded by the short edge; where a photo is too small for a size, the caller falls back to the uncropped ladder. Nothing is upscaled.
 
@@ -122,7 +122,7 @@ A **sample grid** is up to eleven squares plus a twelfth cell that links to the 
 
 **F-10 (MUST)** Timeline at `/photos/<year>/` and `/photos/<year>/<month>/`, and whole at `/photos/timeline/` in the site menu: every published photo, newest first, under a heading per year that links to that year's listing. Its photos link into the year listings, so it adds no scoped pages of its own.
 
-**F-11 (MUST)** One album-independent page per published photo at `/photos/p/<id>/`: the large derivative, title, caption, linked tags — each chip without its top level, so `Places|Harbour|Dock` reads `Harbour » Dock`, and a gear tag showing only the equipment (R-15) — capture date linked into the timeline, technical data, and every album the photo belongs to (R-14).
+**F-11 (MUST)** One album-independent page per published photo at `/photos/p/<id>/`: the large derivative, title, caption, linked tags — each chip without its top level, so `Places|Harbour|Dock` reads `Harbour » Dock`, and a gear tag showing only the equipment (R-15) — capture date linked into the timeline, technical data, and every listed album the photo belongs to (R-14).
 
 **F-11a (MUST)** The same photo seen inside a listing is its own page beneath that listing — `/photos/albums/<album>/<id>/`, and likewise under a tag, a location, a year and a month — with the listing's context and previous/next within it. A scoped page declares `/photos/p/<id>/` canonical and stays out of the sitemap. *Because* a page with its own address survives being copied and works without JavaScript, which is what an overlay could not do (F-12).
 
@@ -150,7 +150,7 @@ A **sample grid** is up to eleven squares plus a twelfth cell that links to the 
 
 **F-17 (SHOULD)** Location granularity is a curation decision: how deep a place is tagged (R-10), and whether it is given coordinates at all (R-11).
 
-**F-18 (SHOULD)** An album can be unlisted (`unlisted: true` in its R-3 file): reachable by URL, left out of indexes, feeds and the sitemap. Unlisting withdraws the album, never its photos (R-14), which still appear on their tag, location and timeline pages; a photo that must not be found has to fail the gate (R-5).
+**F-18 (SHOULD)** An album can be unlisted (`unlisted: true` in its R-3 file): reachable by URL, left out of indexes, feeds and the sitemap, named on no photograph's page (R-14), and marked `noindex` for search engines, as are the photo pages scoped to it. Unlisting withdraws the album, never its photos (R-14), which still appear on their tag, location and timeline pages; a photo that must not be found has to fail the gate (R-5).
 
 **F-19 (SHOULD)** RSS/Atom feed of new albums; `sitemap.xml` for the whole photo section.
 
