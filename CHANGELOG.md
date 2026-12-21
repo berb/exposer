@@ -21,6 +21,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A page or description under `_data/` saved with Windows line endings keeps its front matter, instead of showing it on the page as text between rules. Empty front matter (`---` directly followed by `---`) no longer swallows the page down to its first horizontal rule, and front matter that is not valid YAML now fails the build naming the file, instead of silently dropping the page's title and menu entry.
 - A photograph whose caption is only spaces or only markup, such as `<br>`, now takes its alt text from its title, or else its id, instead of having empty alt text.
 - Album and place files under `_data/` are now read as strictly as `_data/exposer.yaml`: a key exposer does not know, such as a misspelt `unlsited: true`, fails the build naming it instead of being ignored. So do a `tag:` outside the file's own namespace (`Location|…` in an album file), one with no name after the namespace, two files describing the same album or place, and a file — the configuration too — holding a second YAML document after `---`. A tag written with spaces around its parts, `Album| Harbour`, now describes the album its photographs are in.
+- A place's coordinates must now be a pair inside their ranges. A file giving `lat` without `lon`, or the reverse, fails the build, instead of being counted as a mapped place and then shown on no page; so does a latitude outside -90 to 90 or a longitude outside -180 to 180, which used to fail only `exposer validate`.
 
 ## [0.3.3] - 2026-11-12
 

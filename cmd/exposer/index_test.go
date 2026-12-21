@@ -802,3 +802,28 @@ func TestConfigurationIsOneDocument(t *testing.T) {
 		t.Errorf("failed with %q, want the second document named", message)
 	}
 }
+
+func TestAPlacesCoordinatesAreAPairOnTheMap(t *testing.T) {
+	bergen := []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}}
+	cases := []struct{ name, coordinates, want string }{
+		{"latitude alone", "lat: 60.39\n", "both 'lat' and 'lon'"},
+		{"longitude alone", "lon: 5.32\n", "both 'lat' and 'lon'"},
+		{"latitude past the pole", "lat: 95\nlon: 5.32\n", "between -90 and 90"},
+		{"longitude past the antimeridian", "lat: 60.39\nlon: 185\n", "between -180 and 180"},
+		{"not a number", "lat: .nan\nlon: 5.32\n", "between -90 and 90"},
+	}
+	for _, c := range cases {
+		library := t.TempDir()
+		describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\n"+c.coordinates)
+		message := catchFail(t, func() { loadLocations(library, bergen) })
+		if !strings.Contains(message, "norway-bergen.yaml") || !strings.Contains(message, c.want) {
+			t.Errorf("%s: failed with %q, want the file and %q", c.name, message, c.want)
+		}
+	}
+
+	library := t.TempDir()
+	describe(t, library, "locations", "norway-bergen.yaml", "tag: Location|Norway|Bergen\nlat: -90\nlon: 180\n")
+	if message := catchFail(t, func() { loadLocations(library, bergen) }); message != "" {
+		t.Errorf("coordinates at the edge of their range failed with %q", message)
+	}
+}

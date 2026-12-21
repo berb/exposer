@@ -1072,6 +1072,7 @@ func loadLocations(library string, photos []Photo) []Location {
 		if previous, twice := declaredFile[key]; twice {
 			fail("%s and %s both describe %q", previous, path, locationNamespace+"|"+strings.Join(place, "|"))
 		}
+		checkCoordinates(path, meta.Lat, meta.Lon)
 		declared[key] = meta
 		declaredFile[key] = path
 	})
@@ -1178,6 +1179,24 @@ func loadLocations(library string, photos []Photo) []Location {
 		photos[i].Locations = slugs
 	}
 	return locations
+}
+
+// checkCoordinates holds a place's coordinates to what a map can show: both or
+// neither, each in its range. Half a pair used to be counted as mapped and
+// then dropped by every page, and a latitude of 95 failed only the schema.
+func checkCoordinates(path string, lat, lon *float64) {
+	if (lat == nil) != (lon == nil) {
+		fail("%s: a place's coordinates are a pair; give both 'lat' and 'lon', or neither", path)
+	}
+	if lat == nil {
+		return
+	}
+	if !(*lat >= -90 && *lat <= 90) {
+		fail("%s: 'lat' must be between -90 and 90, not %v", path, *lat)
+	}
+	if !(*lon >= -180 && *lon <= 180) {
+		fail("%s: 'lon' must be between -180 and 180, not %v", path, *lon)
+	}
 }
 
 // dedupeOriginals collapses byte-identical originals imported more than once.
@@ -1429,7 +1448,7 @@ func runIndex(args []string) {
 		}
 	}
 	for _, location := range locations {
-		if location.Lat != nil {
+		if location.Lat != nil && location.Lon != nil {
 			mapped++
 		}
 	}
