@@ -122,18 +122,79 @@ func TestReversedAndWithout(t *testing.T) {
 }
 
 func TestSplitFrontMatter(t *testing.T) {
-	meta, body := splitFrontMatter("---\ntitle: About\nmenu: true\n---\n\nSome prose.\n")
-	if meta.Title != "About" || !meta.Menu {
-		t.Errorf("meta = %+v", meta)
+	cases := []struct {
+		name, raw, head, body string
+	}{
+		{"front matter", "---\ntitle: About\nmenu: true\n---\n\nSome prose.\n",
+			"title: About\nmenu: true\n", "Some prose.\n"},
+		// A file with no front matter is all body, not an error.
+		{"none", "Just prose.\n", "", "Just prose.\n"},
+		// Saved on Windows: the same page, not a page of rules and YAML.
+		{"CRLF", "---\r\ntitle: About\r\n---\r\n\r\nSome prose.\r\n",
+			"title: About\n", "Some prose.\n"},
+		{"byte order mark", "\ufeff---\ntitle: About\n---\nSome prose.\n",
+			"title: About\n", "Some prose.\n"},
+		// Empty front matter closes at once; the rule in the body stays a rule.
+		{"empty", "---\n---\nBody\n\n---\nAfter the rule\n",
+			"", "Body\n\n---\nAfter the rule\n"},
+		// Only a line that is exactly "---" closes it.
+		{"not a delimiter", "---\ntitle: About\n----\n---words\n---\nBody\n",
+			"title: About\n----\n---words\n", "Body\n"},
+		// Never closed: everything is body, as before.
+		{"unclosed", "---\ntitle: About\n", "", "---\ntitle: About\n"},
 	}
-	if strings.TrimSpace(body) != "Some prose." {
-		t.Errorf("body = %q", body)
+	for _, c := range cases {
+		head, body := splitFrontMatter(c.raw)
+		if head != c.head || body != c.body {
+			t.Errorf("%s: head %q, body %q; want %q, %q", c.name, head, body, c.head, c.body)
+		}
+	}
+}
+
+func TestFrontMatterThatDoesNotParseFailsTheBuild(t *testing.T) {
+	// An unquoted colon in a title is the classic: the page used to lose its
+	// title and menu entry and print the YAML as prose.
+	library := t.TempDir()
+	for _, kind := range []string{"pages", "gear"} {
+		if err := os.MkdirAll(filepath.Join(library, libraryData, kind), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	broken := "---\ntitle: Note: About\nmenu: true\n---\nProse.\n"
+	write(t, filepath.Join(library, libraryData, "pages", "about.md"), broken)
+	message := catchFail(t, func() { loadLibraryPages(library, nil) })
+	if !strings.Contains(message, "about.md") || !strings.Contains(message, "front matter") {
+		t.Errorf("fail() said %q, want it to name the page and its front matter", message)
 	}
 
-	// A file with no front matter is all body, not an error.
-	meta, body = splitFrontMatter("Just prose.\n")
-	if meta.Title != "" || strings.TrimSpace(body) != "Just prose." {
-		t.Errorf("meta = %+v, body = %q", meta, body)
+	write(t, filepath.Join(library, libraryData, "gear", "testcam-a1.md"), broken)
+	message = catchFail(t, func() { gearDescription(library, "testcam-a1") })
+	if !strings.Contains(message, "testcam-a1.md") || !strings.Contains(message, "front matter") {
+		t.Errorf("fail() said %q, want it to name the description and its front matter", message)
+	}
+
+	// A description's front matter is not a page's: a key the page would not
+	// understand, of any type, is the photographer's business.
+	write(t, filepath.Join(library, libraryData, "gear", "testcam-a1.md"), "---\nweight: 340 g\n---\nLight.\n")
+	var got string
+	if message := catchFail(t, func() { got = gearDescription(library, "testcam-a1") }); message != "" || got != "Light." {
+		t.Errorf("gearDescription = %q, fail() said %q", got, message)
+	}
+}
+
+func TestLibraryPageReadsItsFrontMatter(t *testing.T) {
+	library := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(library, libraryData, "pages"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(library, libraryData, "pages", "about.md"),
+		"---\r\ntitle: About me\r\nmenu: true\r\nweight: 7\r\n---\r\n\r\nProse.\r\n")
+	pages := loadLibraryPages(library, nil)
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	if p := pages[0]; p.title != "About me" || !p.menu || p.weight != 7 || p.body != "Prose.\n" {
+		t.Errorf("page = %+v", p)
 	}
 }
 
