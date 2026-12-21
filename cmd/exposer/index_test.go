@@ -843,3 +843,36 @@ func TestADescribedAlbumNobodyPublishesStillClaimsItsSlug(t *testing.T) {
 		t.Errorf("failed with %q, want the clash on tokyo named", message)
 	}
 }
+
+func TestADuplicateCopyStillNamesItsPhotograph(t *testing.T) {
+	// The library holds both copies; dedupeOriginals keeps one. A featured
+	// list or a cover naming the other used to fail as "not a photo in the
+	// library".
+	taken := "2024-03-04T07:12:00"
+	photo := func(source string) Photo {
+		return Photo{
+			ID: "abc123abc123abc1", Source: source, Published: true, Rating: 4, CapturedAt: &taken,
+			File: FileInfo{SHA256: "abc123"}, albumTags: []string{"Street"},
+		}
+	}
+	kept, _ := dedupeOriginals([]Photo{photo("inbox/copy-of-lamp.jpg"), photo("2023/11/street-lamp.jpg")})
+
+	library := t.TempDir()
+	describe(t, library, ".", featuredFile, "- inbox/copy-of-lamp.jpg\n- 2023/11/street-lamp.jpg\n")
+	var featured []string
+	if message := catchFail(t, func() { featured = loadFeatured(library, kept) }); message != "" {
+		t.Fatalf("featuring the copy failed with %q", message)
+	}
+	if len(featured) != 1 || featured[0] != "abc123abc123abc1" {
+		t.Errorf("featured = %v, want the one photograph once", featured)
+	}
+
+	describe(t, library, "albums", "street.yaml", "tag: Album|Street\ncover: copy-of-lamp.jpg\n")
+	var albums []Album
+	if message := catchFail(t, func() { albums = loadAlbums(library, kept) }); message != "" {
+		t.Fatalf("a cover naming the copy failed with %q", message)
+	}
+	if len(albums) != 1 || albums[0].Cover == nil || *albums[0].Cover != "abc123abc123abc1" {
+		t.Errorf("albums = %+v, want the photograph as cover", albums)
+	}
+}

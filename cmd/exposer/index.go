@@ -112,6 +112,10 @@ type Photo struct {
 
 	albumTags     []string
 	locationPaths [][]string
+	// aliases are the paths of byte-identical copies dedupeOriginals folded
+	// into this photograph. The library still holds them, so R-16 and R-3 may
+	// name the photograph by any of them.
+	aliases []string
 	// R-8 asks whether a photograph was given a way to be found. Gear tags are
 	// derived from EXIF, not curated, so they are counted separately.
 	curatedTags int
@@ -783,6 +787,9 @@ func loadFeatured(library string, photos []Photo) []string {
 	bySource := make(map[string]*Photo, len(photos))
 	for i := range photos {
 		bySource[filepath.ToSlash(photos[i].Source)] = &photos[i]
+		for _, alias := range photos[i].aliases {
+			bySource[filepath.ToSlash(alias)] = &photos[i]
+		}
 	}
 
 	featured := make([]string, 0, len(listed))
@@ -958,7 +965,7 @@ func loadAlbums(library string, photos []Photo) []Album {
 		if hasMeta && meta.Cover != "" {
 			var matches []*Photo
 			for _, p := range members {
-				if filepath.Base(p.Source) == meta.Cover {
+				if p.namedBy(meta.Cover) {
 					matches = append(matches, p)
 				}
 			}
@@ -1239,6 +1246,9 @@ func dedupeOriginals(photos []Photo) ([]Photo, int) {
 					group[0].Source, other.Source))
 			}
 		}
+		for _, other := range group[1:] {
+			group[0].aliases = append(group[0].aliases, other.Source)
+		}
 		kept = append(kept, group[0])
 		collapsed += len(group) - 1
 		for _, other := range group[1:] {
@@ -1252,6 +1262,20 @@ func dedupeOriginals(photos []Photo) ([]Photo, int) {
 			len(conflicts), strings.Join(conflicts, "\n"))
 	}
 	return kept, collapsed
+}
+
+// namedBy reports whether a file name is this photograph's, under its own path
+// or a duplicate's, as an album's cover: names it.
+func (p *Photo) namedBy(name string) bool {
+	if filepath.Base(p.Source) == name {
+		return true
+	}
+	for _, alias := range p.aliases {
+		if filepath.Base(alias) == name {
+			return true
+		}
+	}
+	return false
 }
 
 func curationFingerprint(photo Photo) string {
