@@ -2,13 +2,14 @@
 
 All notable changes to exposer, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-21
 
 ### Changed
 
 - A photograph rejected in darktable keeps its rating of -1 in `index.json`, and `exposer validate` accepts it; it used to fail validation. A rating that is not a whole number from -1 to 5 now fails the build, naming the photograph.
 - The derivative settings in `_data/exposer.yaml` are checked when the configuration is read. `formats` must include `jpeg`: a site without JPEGs used to fail deep inside Hugo. An unknown format, a size listed twice, a size below 1 or an empty `square_widths` also fails, naming the setting; an empty `square_widths` used to render each photograph's whole short side as its tile.
 - Front matter of a page under `_data/pages/` may hold only `title`, `menu` and `weight`. Any other key, such as a misspelt `menue: true`, fails the build naming it, instead of quietly leaving the page out of the menu. Descriptions under `_data/gear/` and `_data/tags/` still accept any key.
+- Album and place files under `_data/` are now read as strictly as `_data/exposer.yaml`: a key exposer does not know, such as a misspelt `unlsited: true`, fails the build naming it instead of being ignored. So do a `tag:` outside the file's own namespace (`Location|…` in an album file), one with no name after the namespace, two files describing the same album or place, and a file — the configuration too — holding a second YAML document after `---`. A tag written with spaces around its parts, `Album| Harbour`, now describes the album its photographs are in.
 - A place's file under `_data/locations/` must be named for the place's address, as an album's file already is: `Location|Norway|Bergen` is described in `norway-bergen.yaml`, or in the file named for the `slug:` it declares. A misnamed file used to work and now fails the build, naming the file it should be — rename it to build again.
 - An unlisted album is no longer named on its photographs' own pages, and its page and the photo pages inside it tell search engines not to index them. It was already left out of indexes, feeds and the sitemap, but each of its photographs linked to it.
 - Photographs are published upright. A camera that saves a portrait unrotated, with a note in its EXIF data saying how to turn it, used to be published on its side; `index.json` now also records such a photograph's width and height as it is shown. Every image is also converted to sRGB, so an original in Adobe RGB or Display P3 no longer looks dull. **Every derivative is rendered again once, so every image address changes and a deploy uploads all images again.**
@@ -18,7 +19,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - The configuration `exposer init` writes now describes addresses as they are made since 0.3.2: "Allgäu" is `allgaeu`, not `allgau`. Its `tag_slugs` example also names a tag that can have a page — a tag of one level, such as `Москва`, never gets one, so a build with the old example copied in failed.
 - A portrait photograph smaller than 800 pixels on its long edge is laid out in its own shape. Its square thumbnail could be wider than its largest image, and the page then reserved a square for it.
 - An album's intro is Markdown on the album's own page too, as it already was on the album index; the page used to print the asterisks and brackets. Link previews carry its words without the markup.
-- A link preview of `/photos/` names the page that address is published as, the front page, rather than `/photos/`.
+- A link preview of `/photos/` now gives the address that page declares as its own, the front page, instead of `/photos/`.
 - The album and tag indexes say "1 album" and "1 tag" rather than "1 albums" and "1 tags".
 - A place on the equator, at latitude 0, shows its coordinates on its page; they were left out as if it had none.
 - A screen reader can open a photograph full screen. It activates the photograph by clicking the element announced as the button, and that click never reached the code that opens full screen. Beside a tall portrait, the empty part of the column is no longer part of the photograph's focus outline.
@@ -29,11 +30,10 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A file under `_data/gear/` that names no camera or lens now fails the build even when no published photograph records a camera or lens, as it already did when one did.
 - A page or description under `_data/` saved with Windows line endings keeps its front matter, instead of showing it on the page as text between rules. Empty front matter (`---` directly followed by `---`) no longer swallows the page down to its first horizontal rule, and front matter that is not valid YAML now fails the build naming the file, instead of silently dropping the page's title and menu entry.
 - A photograph whose caption is only spaces or only markup, such as `<br>`, now takes its alt text from its title, or else its id, instead of having empty alt text.
-- Album and place files under `_data/` are now read as strictly as `_data/exposer.yaml`: a key exposer does not know, such as a misspelt `unlsited: true`, fails the build naming it instead of being ignored. So do a `tag:` outside the file's own namespace (`Location|…` in an album file), one with no name after the namespace, two files describing the same album or place, and a file — the configuration too — holding a second YAML document after `---`. A tag written with spaces around its parts, `Album| Harbour`, now describes the album its photographs are in.
 - A place's coordinates must now be a pair inside their ranges. A file giving `lat` without `lon`, or the reverse, fails the build, instead of being counted as a mapped place and then shown on no page; so does a latitude outside -90 to 90 or a longitude outside -180 to 180, which used to fail only `exposer validate`.
 - An album file whose album has no published photographs now has its address checked like any other: an unpublished `Album|東京` declaring `slug: tokyo` beside a published `Album|Tokyo` fails the build naming both, instead of putting two albums with one address in the index.
 - When the library holds the same original twice, `_data/featured_photos.yaml` and an album's `cover:` may name either copy. Naming the copy that was not kept used to fail the build with "is not a photo in the library".
-- Publishing a library's first RAW photograph, or upgrading darktable, now re-renders only the RAW photographs instead of every JPEG as well. A library that already publishes RAW photographs re-renders its JPEGs once with this release.
+- Publishing a library's first RAW photograph, or upgrading darktable, now re-renders only the RAW photographs instead of every JPEG as well.
 - The square thumbnails of a wide RAW panorama are no longer upscaled: darktable now develops it large enough that its short side covers the largest square.
 - A tag counts as camera or lens gear only when its first level is `Gear`, at every stage of the build. A tag of your own starting with the word, such as `Gear Review|Tripod`, now counts as a curated tag, so its photographs no longer fail the build at the end as "only on the timeline". A camera or lens given its own address under `tag_slugs:` no longer counts as a curated listing. A `Gear|…` tag written in a sidecar is gear, not a curated tag: a published photograph with no other tag, album or place now fails at the start of the build, where that check belongs, rather than at the end.
 
@@ -153,7 +153,8 @@ The first release: a static photography site generator that reads an offline lib
 - Albums, tags, locations, a timeline, an "All" page, a Gear page and a Tags page, with a page for each photograph inside every listing it belongs to.
 - JPEG and AVIF images in a content-addressed cache, byte-identical rebuilds, originals that never reach the published site, and a build that fails if a published photograph cannot be reached.
 
-[Unreleased]: https://github.com/berb/exposer/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/berb/exposer/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/berb/exposer/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/berb/exposer/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/berb/exposer/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/berb/exposer/compare/v0.3.0...v0.3.1
