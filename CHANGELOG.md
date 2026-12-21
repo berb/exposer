@@ -7,6 +7,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 ### Changed
 
 - A photograph rejected in darktable keeps its rating of -1 in `index.json`, and `exposer validate` accepts it; it used to fail validation. A rating that is not a whole number from -1 to 5 now fails the build, naming the photograph.
+- The derivative settings in `_data/exposer.yaml` are checked when the configuration is read. `formats` must include `jpeg`: a site without JPEGs used to fail deep inside Hugo. An unknown format, a size listed twice, a size below 1 or an empty `square_widths` also fails, naming the setting; an empty `square_widths` used to render each photograph's whole short side as its tile.
 
 ### Fixed
 
