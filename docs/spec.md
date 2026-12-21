@@ -59,7 +59,7 @@ Not violations: a missing title or caption (D-9 decides the `alt` text), and a p
 
 **R-9 (MUST)** Directory structure carries no meaning; everything the build needs is metadata. The one exception is `<library>/_data/`, which describes the site rather than a photograph: `albums/` (R-3), `locations/` (R-10), `pages/` (R-13), `featured_photos.yaml` (R-16), `gear/` (R-17), `exposer.yaml` (R-18) and `tags/` (R-19). It holds no originals and is read-only like the rest (R-1).
 
-**R-10 (MUST)** Locations are a tag namespace, like albums: `Location|Germany|Ulm`, never coordinates on the photo. Each node may be described in `<library>/_data/locations/<slug>.yaml`, the slug taken from the path below the namespace (`germany-ulm.yaml`) unless the file declares a `slug:` of its own (R-20), with a title, a description and one `lat`/`lon` pair for the place as a whole — the only coordinates the site ever uses.
+**R-10 (MUST)** Locations are a tag namespace, like albums: `Location|Germany|Ulm`, never coordinates on the photo. Each node may be described in `<library>/_data/locations/<slug>.yaml`, the slug taken from the path below the namespace (`germany-ulm.yaml`) unless the file declares a `slug:` of its own (R-20), with a title, a description and one `lat`/`lon` pair for the place as a whole — the only coordinates the site ever uses. As for an album (R-3), a file named anything else fails the build, naming the file it should be.
 
 **R-11 (MUST)** Coordinates from originals and sidecars are never read into the index and never written to a derivative. A private place is one described without `lat`/`lon`, so there is no per-photo location to leak.
 

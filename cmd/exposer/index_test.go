@@ -928,3 +928,21 @@ func TestTheSchemaAcceptsARejectedPhotograph(t *testing.T) {
 		t.Errorf("a rating of -1 failed the schema: %s", message)
 	}
 }
+
+func TestAPlacesFileIsNamedForItsSlug(t *testing.T) {
+	// R-10, as R-3 for an album: Location|Norway|Bergen is norway-bergen.
+	bergen := []Photo{{ID: "a1", Published: true, locationPaths: [][]string{{"Norway", "Bergen"}}}}
+	library := t.TempDir()
+	describe(t, library, "locations", "bergen.yaml", "tag: Location|Norway|Bergen\n")
+	message := catchFail(t, func() { loadLocations(library, bergen) })
+	if !strings.Contains(message, "bergen.yaml") || !strings.Contains(message, "norway-bergen.yaml") {
+		t.Errorf("failed with %q, want the file and the name it should have", message)
+	}
+
+	// A declared slug names the file instead.
+	library = t.TempDir()
+	describe(t, library, "locations", "bergen.yaml", "tag: Location|Norway|Bergen\nslug: bergen\n")
+	if message := catchFail(t, func() { loadLocations(library, bergen) }); message != "" {
+		t.Errorf("a file named for its declared slug failed with %q", message)
+	}
+}

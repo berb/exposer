@@ -1166,6 +1166,13 @@ func loadLocations(library string, photos []Photo) []Location {
 			}
 			checkSlug("location", strings.Join(node, "|"), slug, nil)
 		}
+		// R-10 names a place's file for its slug, as R-3 names an album's.
+		if file, has := declaredFile[key]; has {
+			if base := filepath.Base(file); base != slug+".yaml" {
+				fail("%s: a place's file is named for its slug, so %q belongs in %s.yaml",
+					file, locationNamespace+"|"+strings.Join(node, "|"), slug)
+			}
+		}
 		if previous, clash := seenSlugs[slug]; clash {
 			fail("location slug '%s' is claimed by both %s and %s",
 				slug, previous, strings.Join(node, "|"))
