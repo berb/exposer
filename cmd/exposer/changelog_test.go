@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -77,5 +78,46 @@ func TestReleaseNotesComeFromTheChangelog(t *testing.T) {
 	// "1.2.0" must not match "1.200" or "1x2x0": the dots are literal.
 	if _, err := notes("v1x2x0"); err == nil {
 		t.Errorf("a version with other characters in place of the dots matched")
+	}
+}
+
+func TestEveryChangelogVersionIsLinked(t *testing.T) {
+	// Each version's heading is a link to what changed in it, and Unreleased
+	// to what has changed since the newest. A release renames the section and
+	// has to move the links with it; 0.3.3 went out without, so its heading
+	// linked nowhere and Unreleased still counted from 0.3.2.
+	raw, err := os.ReadFile("../../CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const repo = "https://github.com/berb/exposer"
+	heading := regexp.MustCompile(`^## \[([0-9]+\.[0-9]+\.[0-9]+)\]`)
+	reference := regexp.MustCompile(`^\[([^\]]+)\]: (\S+)$`)
+	var versions []string // newest first, as the file lists them
+	links := map[string]string{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if m := heading.FindStringSubmatch(line); m != nil {
+			versions = append(versions, m[1])
+		}
+		if m := reference.FindStringSubmatch(line); m != nil {
+			links[m[1]] = m[2]
+		}
+	}
+	if len(versions) == 0 {
+		t.Fatal("CHANGELOG.md has no version headings")
+	}
+
+	want := map[string]string{"Unreleased": repo + "/compare/v" + versions[0] + "...HEAD"}
+	for i, version := range versions {
+		if i == len(versions)-1 {
+			want[version] = repo + "/releases/tag/v" + version
+		} else {
+			want[version] = repo + "/compare/v" + versions[i+1] + "...v" + version
+		}
+	}
+	for name, url := range want {
+		if links[name] != url {
+			t.Errorf("CHANGELOG.md links [%s] to %q, want %q", name, links[name], url)
+		}
 	}
 }

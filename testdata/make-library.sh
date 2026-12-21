@@ -34,6 +34,7 @@ make() {
 # The sidecar. Tags arrive as a hierarchy; the flat dc:subject carries the
 # leaves, the way darktable writes them.
 #   sidecar <path> <rating> <title> <description> <tag>...
+# Set extra to add attributes to rdf:Description, each on a line of its own.
 sidecar() {
   local path=$1 rating=$2 title=$3 description=$4
   shift 4
@@ -50,7 +51,7 @@ sidecar() {
     printf '    xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n'
     printf '    xmlns:dc="http://purl.org/dc/elements/1.1/"\n'
     printf '    xmlns:lr="http://ns.adobe.com/lightroom/1.0/"\n'
-    printf '   xmp:Rating="%s">\n' "$rating"
+    printf '   xmp:Rating="%s"%s>\n' "$rating" "${extra:-}"
     printf '   <dc:creator><rdf:Seq><rdf:li>A. Photographer</rdf:li></rdf:Seq></dc:creator>\n'
     [ -n "$title" ] && printf '   <dc:title><rdf:Alt><rdf:li xml:lang="x-default">%s</rdf:li></rdf:Alt></dc:title>\n' "$title"
     [ -n "$description" ] && printf '   <dc:description><rdf:Alt><rdf:li xml:lang="x-default">%s</rdf:li></rdf:Alt></dc:description>\n' "$description"
@@ -65,8 +66,10 @@ L_ZOOM="TEST 12-40mm F2.8"; L_SLASH="TEST 7-14/F4.0"
 L_FAST="TEST 45mm F1.8";    L_WIDE="TEST 35mm F2.0"
 
 # 01 the complete photograph: title, caption, album, place, curated tag, gear.
+# The caption is Markdown (R-4): rendered on the page, plain words in the alt.
 make $root/2024/03/harbour-dawn.jpg 900x600 '#123b5c-#c9d6df' "$CAM_A" "$L_ZOOM" '2024:03:04 07:12:00'
-sidecar $root/2024/03/harbour-dawn.jpg 5 'Harbour at dawn' 'The first light over the container cranes.' \
+sidecar $root/2024/03/harbour-dawn.jpg 5 'Harbour at dawn' \
+  'The first light over the *container cranes*, seen from [the quay](https://example.com/quay).' \
   'Album|Harbour' 'Location|Norway|Bergen' 'Places|Harbour'
 
 # 02 no title and no caption: D-9's alt text falls back to the id.
@@ -84,9 +87,11 @@ make $root/2024/07/fjord-wall.jpg 506x900 '#1d2b33-#b4c6cf' "$CAM_B" "$L_WIDE" '
 sidecar $root/2024/07/fjord-wall.jpg 4 'Rock wall' '' \
   'Album|Private Set' 'Location|Norway'
 
-# 05 second member of the unlisted album (F-18).
+# 05 second member of the unlisted album (F-18). Its caption carries markup,
+# which must reach the page escaped rather than run.
 make $root/2024/07/fjord-water.jpg 900x600 '#14343f-#cfe0e4' "$CAM_B" "$L_WIDE" '2024:07:18 17:02:00'
-sidecar $root/2024/07/fjord-water.jpg 5 'Still water' 'Nothing moved for an hour.' \
+sidecar $root/2024/07/fjord-water.jpg 5 'Still water' \
+  'Nothing moved for an hour. &lt;script&gt;alert(1)&lt;/script&gt;' \
   'Album|Private Set' 'Location|Norway'
 
 # 06 tags that must never reach the site (R-7), beside one that must: a flat tag
@@ -216,6 +221,13 @@ one_good broken/no-capture-date
 make broken/no-capture-date/undated.jpg 900x600 '#402020-#d0c0c0' "$CAM_A" "$L_ZOOM" -
 sidecar broken/no-capture-date/undated.jpg 4 'Undated' '' 'Places|Harbour'
 
+# R-8: published, from a camera that lost its clock and wrote zeros instead of
+# nothing. The pixels are the undated photograph's; only the sidecar differs.
+one_good broken/zero-capture-date
+cp broken/no-capture-date/undated.jpg broken/zero-capture-date/zeroed.jpg
+extra=$'\n   xmp:CreateDate="0000-00-00T00:00:00"\n   exif:DateTimeOriginal="0000:00:00 00:00:00"\n   xmlns:exif="http://ns.adobe.com/exif/1.0/"' \
+  sidecar broken/zero-capture-date/zeroed.jpg 4 'A camera that lost its clock' '' 'Places|Harbour'
+
 # R-8: published, but reachable from nothing except the timeline and its gear.
 one_good broken/no-path
 make broken/no-path/orphan.jpg 900x600 '#204020-#c0d0c0' "$CAM_A" "$L_ZOOM" '2024:04:01 09:00:00'
@@ -232,6 +244,13 @@ sidecar broken/duplicate-conflict/second.jpg 5 'Second' '' 'Places|Harbour'
 one_good broken/unknown-featured
 mkdir -p broken/unknown-featured/_data
 printf -- '- 2024/03/not-here.jpg\n' > broken/unknown-featured/_data/featured_photos.yaml
+
+# R-3: an album file named for something other than its tag's slug, which is
+# allgaeu (R-20).
+one_good broken/album-slug-mismatch
+sidecar broken/album-slug-mismatch/2024/03/fine.jpg 4 'Fine' '' 'Album|Allgäu' 'Places|Harbour'
+rm broken/album-slug-mismatch/_data/albums/harbour.yaml
+printf 'tag: "Album|Allgäu"\ntitle: Allgäu\n' > broken/album-slug-mismatch/_data/albums/allg-u.yaml
 
 # R-17: a gear description naming no camera and no lens in the library.
 one_good broken/unknown-gear
