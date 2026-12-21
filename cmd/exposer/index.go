@@ -531,6 +531,16 @@ func withGearTags(display [][]string, values ...gearKind) [][]string {
 	return display
 }
 
+// turnedOnItsSide reports an EXIF Orientation of 5 to 8, which exiftool
+// prints as a turn of 90 or 270 degrees. The sensor's width and height are
+// then the photograph's height and width, and the index records the
+// photograph as it is shown: derive turns it upright (F-4), and so does
+// darktable for a RAW.
+func turnedOnItsSide(image map[string]any) bool {
+	orientation := toString(lookup(image, "EXIF:Orientation"))
+	return strings.Contains(orientation, "90") || strings.Contains(orientation, "270")
+}
+
 func buildDimensions(image map[string]any) (*int, *int) {
 	if size := toString(lookup(image, "Composite:ImageSize")); size != "" {
 		parts := strings.FieldsFunc(size, func(r rune) bool { return r == 'x' || r == ' ' })
@@ -601,6 +611,9 @@ func buildPhoto(source string, image, sidecar map[string]any, library string,
 	}
 
 	width, height := buildDimensions(image)
+	if turnedOnItsSide(image) && width != nil && height != nil {
+		width, height = height, width
+	}
 	title := pick(lookup(sidecar, "XMP:Title"))
 	caption := pick(lookup(sidecar, "XMP:Description"))
 	// D-9 wants non-empty alt text; the id is the last resort when the library

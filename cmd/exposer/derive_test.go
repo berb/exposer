@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -334,5 +335,100 @@ func TestARawIsDevelopedLargeEnoughForItsSquares(t *testing.T) {
 		if short := got * c.short / c.long; largest(squares) > short && got < c.long {
 			t.Errorf("%s: short edge %d is below the %d square", c.name, short, largest(squares))
 		}
+	}
+}
+
+func TestAPhotographIsPublishedUpright(t *testing.T) {
+	// F-4: a camera saves a portrait unrotated, with an EXIF Orientation
+	// saying how to turn it; -strip used to drop the tag and publish the
+	// photograph on its side.
+	requireTools(t, "magick", "exiftool")
+	dir := t.TempDir()
+	source := filepath.Join(dir, "portrait.jpg")
+	if out, err := exec.Command("magick", "-size", "60x40", "xc:rgb(100,150,200)", source).CombinedOutput(); err != nil {
+		t.Fatalf("magick: %v: %s", err, out)
+	}
+	if out, err := exec.Command("exiftool", "-q", "-overwrite_original", "-Orientation#=6", source).CombinedOutput(); err != nil {
+		t.Fatalf("exiftool: %v: %s", err, out)
+	}
+	profile, err := writeProfile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w, h, err := encode(source, profile, filepath.Join(dir, "out.jpg"), 60, 82)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w != 40 || h != 60 {
+		t.Errorf("a 60x40 original turned by 90 degrees renders %dx%d, want 40x60", w, h)
+	}
+
+	// The index says so too: exiftool prints the turn, and the photograph is
+	// recorded as it is shown.
+	out, err := exec.Command("exiftool", "-json", "-G0", "-EXIF:Orientation", source).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read []map[string]any
+	if err := json.Unmarshal(out, &read); err != nil || len(read) != 1 {
+		t.Fatalf("cannot read exiftool's output %s: %v", out, err)
+	}
+	if !turnedOnItsSide(read[0]) {
+		t.Errorf("Orientation %v is not seen as a quarter turn", read[0]["EXIF:Orientation"])
+	}
+}
+
+func TestOnlyAQuarterTurnSwapsTheSides(t *testing.T) {
+	for orientation, want := range map[string]bool{
+		"Horizontal (normal)": false, "Mirror horizontal": false, "Rotate 180": false,
+		"Mirror vertical": false, "Mirror horizontal and rotate 270 CW": true,
+		"Rotate 90 CW": true, "Mirror horizontal and rotate 90 CW": true, "Rotate 270 CW": true,
+	} {
+		if got := turnedOnItsSide(map[string]any{"EXIF:Orientation": orientation}); got != want {
+			t.Errorf("%q: turned on its side = %v, want %v", orientation, got, want)
+		}
+	}
+	if turnedOnItsSide(map[string]any{}) {
+		t.Error("a photograph without an Orientation is turned on its side")
+	}
+}
+
+func TestAWideGamutOriginalIsConvertedToSRGB(t *testing.T) {
+	// -strip removes the colour profile, and a browser takes an untagged image
+	// for sRGB. An Adobe RGB original therefore came out dull unless its pixels
+	// were converted first. An untagged original is sRGB already: unchanged.
+	requireTools(t, "magick")
+	dir := t.TempDir()
+	profile, err := writeProfile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	untagged := filepath.Join(dir, "srgb.png")
+	tagged := filepath.Join(dir, "adobe.png")
+	if out, err := exec.Command("magick", "-size", "8x8", "xc:rgb(40,160,90)", untagged).CombinedOutput(); err != nil {
+		t.Fatalf("magick: %v: %s", err, out)
+	}
+	adobe, err := filepath.Abs("../../testdata/profiles/adobe-rgb-compat.icc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("magick", untagged, "-profile", adobe, tagged).CombinedOutput(); err != nil {
+		t.Fatalf("magick: %v: %s", err, out)
+	}
+
+	plain, err := averageTone(untagged, profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain != "#28a05a" {
+		t.Errorf("an untagged original's tone is %s, want its own #28a05a", plain)
+	}
+	converted, err := averageTone(tagged, profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if converted == plain {
+		t.Errorf("the same numbers in Adobe RGB and in sRGB render alike, %s: nothing was converted", converted)
 	}
 }

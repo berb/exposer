@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -64,7 +65,7 @@ func shortVersion(banner string) string {
 // rendered by the old toolchain (F-2, F-3).
 func paramHash(cfg config, tooling map[string]string) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "widths=%v squares=%v formats=%v jq=%d aq=%d",
+	fmt.Fprintf(h, "render=%d widths=%v squares=%v formats=%v jq=%d aq=%d", renderVersion,
 		cfg.Derivatives.Widths, cfg.Derivatives.SquareWidths, cfg.Derivatives.Formats,
 		cfg.Derivatives.JPEGQuality, cfg.Derivatives.AVIFQuality)
 	for _, key := range sortedKeys(tooling) {
@@ -341,6 +342,10 @@ func derivePhoto(photo Photo, library, cacheRoot, hash, darktable string, cfg co
 		return nil, "", false, err
 	}
 
+	profile, err := writeProfile(scratch)
+	if err != nil {
+		return nil, "", false, err
+	}
 	base := source
 	if isRaw(source) {
 		base = filepath.Join(scratch, "base.jpg")
@@ -363,7 +368,7 @@ func derivePhoto(photo Photo, library, cacheRoot, hash, darktable string, cfg co
 		if wanted[i].Square {
 			encoder = encodeSquare
 		}
-		w, h, err := encoder(base, out, wanted[i].Width, quality)
+		w, h, err := encoder(base, profile, out, wanted[i].Width, quality)
 		if err != nil {
 			return nil, "", false, fmt.Errorf("encoding %s: %w", name, err)
 		}
@@ -375,7 +380,7 @@ func derivePhoto(photo Photo, library, cacheRoot, hash, darktable string, cfg co
 		dims[name] = [2]int{w, h}
 	}
 
-	tone, err := averageTone(base)
+	tone, err := averageTone(base, profile)
 	if err != nil {
 		return nil, "", false, err
 	}
@@ -500,12 +505,47 @@ func developRaw(source, out string, maxWidth int, scratch string) error {
 	return nil
 }
 
+// srgbProfile is the colour space every derivative is written in. It is the
+// sRGB-v4 profile from Compact-ICC-Profiles (Clinton Ingram, CC0-1.0,
+// github.com/saucecontrol/Compact-ICC-Profiles), as Debian's
+// icc-profiles-free ships it: 480 bytes, with sRGB's exact parametric curve.
+//
+//go:embed srgb.icc
+var srgbProfile []byte
+
+// renderVersion moves every derivative's cache key when what a render does
+// changes, not just its settings or tools. 2: originals are turned upright
+// and converted to sRGB before they are scaled.
+const renderVersion = 2
+
+// writeProfile puts srgbProfile where magick can read it, once per scratch
+// directory.
+func writeProfile(scratch string) (string, error) {
+	path := filepath.Join(scratch, "srgb.icc")
+	if _, err := os.Stat(path); err == nil {
+		return path, nil
+	}
+	return path, os.WriteFile(path, srgbProfile, 0o644)
+}
+
+// upright reads an original as it is meant to be seen (F-4, F-16). A camera
+// saves a portrait unrotated with an EXIF Orientation saying how to turn it;
+// -strip removes that tag, so the pixels must be turned first or the photograph
+// is published on its side. -strip also removes the colour profile, so the
+// pixels are converted into sRGB, which a browser assumes of an untagged image:
+// a wide-gamut original, Adobe RGB or Display P3, came out dull. An original
+// without a profile is taken to be sRGB already and only tagged, which changes
+// no pixel.
+func upright(base, profile string) []string {
+	return []string{base, "-auto-orient", "-profile", profile}
+}
+
 // encode resizes to a long-edge box, never upscaling, and strips every tag (F-16).
-func encode(base, out string, size, quality int) (int, int, error) {
+func encode(base, profile, out string, size, quality int) (int, int, error) {
 	box := fmt.Sprintf("%dx%d>", size, size)
-	cmd := exec.Command("magick", base, "-resize", box,
+	cmd := exec.Command("magick", append(upright(base, profile), "-resize", box,
 		"-quality", strconv.Itoa(quality), "-strip",
-		"-write", out, "-format", "%w %h", "info:")
+		"-write", out, "-format", "%w %h", "info:")...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0, 0, fmt.Errorf("magick: %v: %s", err, lastLine(string(output)))
@@ -520,12 +560,12 @@ func encode(base, out string, size, quality int) (int, int, error) {
 // encodeSquare is F-7's 1:1 tile: fill a square box from the centre and crop
 // whatever the photograph's own shape leaves over. Never upscales, because the
 // caller bounds the size by the short edge.
-func encodeSquare(base, out string, size, quality int) (int, int, error) {
+func encodeSquare(base, profile, out string, size, quality int) (int, int, error) {
 	box := fmt.Sprintf("%dx%d", size, size)
-	cmd := exec.Command("magick", base, "-resize", box+"^",
+	cmd := exec.Command("magick", append(upright(base, profile), "-resize", box+"^",
 		"-gravity", "center", "-extent", box,
 		"-quality", strconv.Itoa(quality), "-strip",
-		"-write", out, "-format", "%w %h", "info:")
+		"-write", out, "-format", "%w %h", "info:")...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0, 0, fmt.Errorf("magick: %v: %s", err, lastLine(string(output)))
@@ -538,9 +578,9 @@ func encodeSquare(base, out string, size, quality int) (int, int, error) {
 }
 
 // averageTone is D-7's flat placeholder: the image reduced to a single pixel.
-func averageTone(base string) (string, error) {
-	out, err := exec.Command("magick", base, "-resize", "1x1!",
-		"-format", "%[hex:p{0,0}]", "info:").CombinedOutput()
+func averageTone(base, profile string) (string, error) {
+	out, err := exec.Command("magick", append(upright(base, profile), "-resize", "1x1!",
+		"-format", "%[hex:p{0,0}]", "info:")...).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("magick: %v: %s", err, lastLine(string(out)))
 	}

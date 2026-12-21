@@ -59,3 +59,12 @@ be blamed.
 
 The last two fail later than the others because their checks need the tags,
 which only exist once the index has been read.
+
+## Colour profiles
+
+`profiles/adobe-rgb-compat.icc` is `AdobeCompat-v2.icc` from Compact-ICC-Profiles
+(Clinton Ingram, CC0-1.0, github.com/saucecontrol/Compact-ICC-Profiles), as
+Debian's `icc-profiles-free` ships it. A test tags an image with it to check
+that a wide-gamut original is converted into sRGB. The sRGB profile exposer
+converts into is the same collection's `sRGB-v4.icc`, compiled into the binary
+from `cmd/exposer/srgb.icc`.
