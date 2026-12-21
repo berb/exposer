@@ -827,3 +827,19 @@ func TestAPlacesCoordinatesAreAPairOnTheMap(t *testing.T) {
 		t.Errorf("coordinates at the edge of their range failed with %q", message)
 	}
 }
+
+func TestADescribedAlbumNobodyPublishesStillClaimsItsSlug(t *testing.T) {
+	// R-20: every name someone described in a file gets its address checked,
+	// published or not. Album|東京 declaring "tokyo" and a published
+	// Album|Tokyo both entered the index as "tokyo".
+	library := t.TempDir()
+	describe(t, library, "albums", "tokyo.yaml", "tag: \"Album|東京\"\nslug: tokyo\n")
+	photos := []Photo{
+		{ID: "a1", Published: false, albumTags: []string{"東京"}},
+		publishedWithAlbums("a2", "Tokyo"),
+	}
+	message := catchFail(t, func() { loadAlbums(library, photos) })
+	if !strings.Contains(message, "tokyo") || !strings.Contains(message, "Tokyo") {
+		t.Errorf("failed with %q, want the clash on tokyo named", message)
+	}
+}

@@ -22,6 +22,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 - A photograph whose caption is only spaces or only markup, such as `<br>`, now takes its alt text from its title, or else its id, instead of having empty alt text.
 - Album and place files under `_data/` are now read as strictly as `_data/exposer.yaml`: a key exposer does not know, such as a misspelt `unlsited: true`, fails the build naming it instead of being ignored. So do a `tag:` outside the file's own namespace (`Location|…` in an album file), one with no name after the namespace, two files describing the same album or place, and a file — the configuration too — holding a second YAML document after `---`. A tag written with spaces around its parts, `Album| Harbour`, now describes the album its photographs are in.
 - A place's coordinates must now be a pair inside their ranges. A file giving `lat` without `lon`, or the reverse, fails the build, instead of being counted as a mapped place and then shown on no page; so does a latitude outside -90 to 90 or a longitude outside -180 to 180, which used to fail only `exposer validate`.
+- An album file whose album has no published photographs now has its address checked like any other: an unpublished `Album|東京` declaring `slug: tokyo` beside a published `Album|Tokyo` fails the build naming both, instead of putting two albums with one address in the index.
 
 ## [0.3.3] - 2026-11-12
 

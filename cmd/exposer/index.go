@@ -942,7 +942,9 @@ func loadAlbums(library string, photos []Photo) []Album {
 				continue
 			}
 		}
-		if len(published) > 0 {
+		// R-20: the names that get a page are those on published photographs
+		// and every name someone described in a file.
+		if len(published) > 0 || hasMeta {
 			checkSlug("album", name, slug, slugOwner)
 		}
 		if hasMeta {
