@@ -178,6 +178,14 @@ func TestFrontMatterThatDoesNotParseFailsTheBuild(t *testing.T) {
 		t.Errorf("fail() said %q, want it to name the description and its front matter", message)
 	}
 
+	// A page's front matter holds title, menu and weight; a misspelt key used
+	// to leave the page out of the menu without a word.
+	write(t, filepath.Join(library, libraryData, "pages", "about.md"), "---\ntitle: About\nmenue: true\n---\nProse.\n")
+	message = catchFail(t, func() { loadLibraryPages(library, nil) })
+	if !strings.Contains(message, "about.md") || !strings.Contains(message, "menue") {
+		t.Errorf("fail() said %q, want it to name the page and the key", message)
+	}
+
 	// A description's front matter is not a page's: a key the page would not
 	// understand, of any type, is the photographer's business.
 	write(t, filepath.Join(library, libraryData, "gear", "testcam-a1.md"), "---\nweight: 340 g\n---\nLight.\n")

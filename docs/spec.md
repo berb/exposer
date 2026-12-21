@@ -65,7 +65,7 @@ Not violations: a missing title or caption (D-9 decides the `alt` text), and a p
 
 **R-12 (MUST)** The same original imported twice is one photograph. Byte-identical originals share an id (§11 Q7), so the build keeps the lexicographically first path, whatever the scan order (F-3). If their sidecars disagree about curation — rating, tags, title, caption, album, location — the build fails naming both paths rather than picking a winner.
 
-**R-13 (SHOULD)** Standalone pages — an imprint, an about page — may live at `<library>/_data/pages/*.md`: Markdown with optional YAML front matter for the title. They are site content, and live in the library because the library is what the site is derived from.
+**R-13 (SHOULD)** Standalone pages — an imprint, an about page — may live at `<library>/_data/pages/*.md`: Markdown with optional YAML front matter for the title, and for `menu` and `weight` (F-21); any other key fails the build, naming it, as in the configuration (R-18). They are site content, and live in the library because the library is what the site is derived from.
 
 **R-14 (MUST)** A photograph may belong to any number of albums. It then:
 

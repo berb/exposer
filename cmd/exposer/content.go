@@ -860,12 +860,18 @@ func splitFrontMatter(raw string) (head, body string) {
 // readFrontMatter decodes front matter into out, failing the build on YAML that
 // does not parse: a page whose title, menu entry and weight silently vanish,
 // with the YAML printed on the page instead, is a worse outcome than a stop.
+// Into a struct it is strict, as the configuration is (R-18): "menue: true"
+// would otherwise leave the page out of the menu without a word. A
+// description's front matter is decoded into nothing in particular, and any
+// key may stand there.
 func readFrontMatter(path, head string, out any) {
 	if strings.TrimSpace(head) == "" {
 		return
 	}
-	if err := yaml.Unmarshal([]byte(head), out); err != nil {
-		fail("%s: front matter is not valid YAML: %v", path, err)
+	decoder := yaml.NewDecoder(strings.NewReader(head))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(out); err != nil {
+		fail("%s: front matter: %v", path, err)
 	}
 }
 
