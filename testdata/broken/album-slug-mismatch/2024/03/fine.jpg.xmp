@@ -8,7 +8,7 @@
    xmp:Rating="4">
    <dc:creator><rdf:Seq><rdf:li>A. Photographer</rdf:li></rdf:Seq></dc:creator>
    <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Fine</rdf:li></rdf:Alt></dc:title>
-   <dc:subject><rdf:Bag><rdf:li>Harbour</rdf:li><rdf:li>Harbour</rdf:li></rdf:Bag></dc:subject>
+   <dc:subject><rdf:Bag><rdf:li>Allgäu</rdf:li><rdf:li>Harbour</rdf:li></rdf:Bag></dc:subject>
    <lr:hierarchicalSubject><rdf:Bag><rdf:li>Album|Allgäu</rdf:li><rdf:li>Places|Harbour</rdf:li></rdf:Bag></lr:hierarchicalSubject>
   </rdf:Description>
  </rdf:RDF>
