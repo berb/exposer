@@ -8,6 +8,7 @@ All notable changes to exposer, newest first. The format follows [Keep a Changel
 
 - The configuration `exposer init` writes now describes addresses as they are made since 0.3.2: "Allgäu" is `allgaeu`, not `allgau`. Its `tag_slugs` example also names a tag that can have a page — a tag of one level, such as `Москва`, never gets one, so a build with the old example copied in failed.
 - A portrait photograph smaller than 800 pixels on its long edge is laid out in its own shape. Its square thumbnail could be wider than its largest image, and the page then reserved a square for it.
+- An album's intro is Markdown on the album's own page too, as it already was on the album index; the page used to print the asterisks and brackets. Link previews carry its words without the markup.
 
 ## [0.3.3] - 2026-11-12
 

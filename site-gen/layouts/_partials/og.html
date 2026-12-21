@@ -6,8 +6,8 @@
 {{ with .Params.cover }}{{ $photo = index hugo.Data.photos . }}{{ end }}
 
 {{ $description := "" }}
-{{ with .Params.intro }}{{ $description = . }}{{ end }}
-{{/* A caption is Markdown; a scraper wants the words. */}}
+{{/* An intro and a caption are Markdown; a scraper wants the words. */}}
+{{ with .Params.intro }}{{ $description = . | markdownify | plainify }}{{ end }}
 {{ if and (not $description) $photo }}{{ $description = $photo.caption | markdownify | plainify }}{{ end }}
 {{ if and (not $description) $photo }}{{ $description = $photo.alt }}{{ end }}
 {{ if not $description }}{{ $description = site.Params.subtitle }}{{ end }}

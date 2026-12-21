@@ -6,7 +6,7 @@
   <div>
     <h1>{{ .Title }}</h1>
     <p class="meta">{{ partial "count.html" (len .Params.ids) }}</p>
-    {{ with .Params.intro }}<p>{{ . }}</p>{{ end }}
+    {{ with .Params.intro }}<div class="note">{{ . | markdownify }}</div>{{ end }}
   </div>
 </div>
 {{ partial "grid.html" (dict "ids" .Params.ids "base" .Params.scopeBase) }}

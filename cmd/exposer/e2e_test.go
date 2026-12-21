@@ -753,3 +753,21 @@ func TestHugoFailureCarriesHugosOwnWords(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumIntroIsMarkdownWhereverItIsShown(t *testing.T) {
+	// R-3: the intro is Markdown. The album index rendered it and the album's
+	// own page printed the asterisks; a scraper wants the words alone (F-20).
+	site := buildSite(t, goodLibrary)
+
+	for _, page := range []string{"photos/albums/index.html", "photos/albums/harbour/index.html"} {
+		body := readFile(t, filepath.Join(site, page))
+		if !strings.Contains(body, "<em>working edge</em>") {
+			t.Errorf("%s does not render the album intro as Markdown", page)
+		}
+	}
+	body := readFile(t, filepath.Join(site, "photos/albums/harbour/index.html"))
+	m := regexp.MustCompile(`<meta property="og:description" content="([^"]*)"`).FindStringSubmatch(body)
+	if m == nil || !strings.Contains(m[1], "the working edge of the port") || strings.Contains(m[1], "*") {
+		t.Errorf("the album's og:description is %q, want the intro's words without markup", m)
+	}
+}
